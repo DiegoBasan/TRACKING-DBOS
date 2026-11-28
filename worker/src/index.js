@@ -359,7 +359,7 @@ export default {
     } catch (e) { console.error(e); return json({ ok: false, error: e.message }, 500) }
   },
   async scheduled(ev, env, ctx) {
-    if (ev.cron === '5 6 * * *') return diario(env);
+    if (ev.cron === '10 8 * * *') return diario(env);
     if (ev.cron === '30 9 * * *') { const r = await notionDesde(env, new Date(Date.now() - 26 * 3600e3).toISOString()); console.log('Notion diario', JSON.stringify(r)); return }
     return cadaMinuto(env);
   },

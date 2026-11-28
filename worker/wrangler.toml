@@ -5,8 +5,8 @@ workers_dev = true
 account_id = "428c52aa30fae15a4e68ad39ef00c797"
 
 [triggers]
-# UTC: cada minuto · 06:05 = 00:05 Chihuahua (diario) · 09:30 = 03:30 (repaso de Notion)
-crons = ["* * * * *", "5 6 * * *", "30 9 * * *"]
+# UTC: cada minuto · 08:10 = 02:10 Chihuahua (diario, justo después de que se reinicia la cuota de Firestore) · 09:30 = 03:30 (repaso de Notion)
+crons = ["* * * * *", "10 8 * * *", "30 9 * * *"]
 
 [observability]
 enabled = true
