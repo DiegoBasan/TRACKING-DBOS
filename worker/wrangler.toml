@@ -10,3 +10,7 @@ crons = ["* * * * *", "5 6 * * *", "30 9 * * *"]
 
 [observability]
 enabled = true
+
+# Guarda cosas pequeñas compartidas en todo el mundo (ej. token de verificación de Notion)
+[[kv_namespaces]]
+binding = "KV"
