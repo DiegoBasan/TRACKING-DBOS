@@ -1,0 +1,33 @@
+name: Desplegar Worker (Cloudflare)
+
+on:
+  push:
+    branches: [main]
+    paths: ['worker/**']
+  workflow_dispatch:
+
+concurrency: deploy-worker
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: worker
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npx -y wrangler@4 deploy
+      - name: Secretos del worker
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          NT: ${{ secrets.NOTION_TOKEN }}
+        run: |
+          node -e 'process.stdout.write(JSON.stringify({FIREBASE_SERVICE_ACCOUNT: process.env.SA, NOTION_TOKEN: process.env.NT}))' > "$RUNNER_TEMP/s.json"
+          npx -y wrangler@4 secret bulk "$RUNNER_TEMP/s.json"
+          rm "$RUNNER_TEMP/s.json"

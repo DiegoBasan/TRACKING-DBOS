@@ -1,0 +1,351 @@
+// =========================================================
+// TRACKING-DBOS · Cloudflare Worker (plan gratis)
+//  · Cada minuto: recalcula avisos de lo que cambió y manda los que ya tocan.
+//  · Diario (00:05 Chihuahua): rutinas del día, resumen y repaso de tareas.
+//  · Diario (03:30): repaso de Notion de las últimas 26 h (respaldo del webhook).
+//  · POST /notion        → webhook de Notion (cambios al instante)
+//  · POST /notion-ahora  → botón ↻ de la app
+// Habla con Firestore y FCM por su API web con la cuenta de servicio (secreto).
+// =========================================================
+const PROJECT = 'diagram-diapp';
+const DOCS = `projects/${PROJECT}/databases/(default)/documents`;
+const FS = `https://firestore.googleapis.com/v1/${DOCS}`;
+const ROOT = 'tracking-dbos/app';
+const TZ = 'America/Chihuahua';
+const APP_URL = 'https://diegobasan.github.io/TRACKING-DBOS/';
+const HORA_REC = 9 * 60, HORA_MANANA = 18 * 60;
+const DB_ID = '68baf48f9c2943ff973d460a3615664b';
+const STATUS_PROP = 'STATUS', STATUS_HOY = 'HOY', STATUS_DONE = 'Done';
+
+// ---------- Fechas (hora de Chihuahua) ----------
+const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const partsOf = d => Object.fromEntries(fmt.formatToParts(d).map(p => [p.type, p.value]));
+const dayOf = d => { const p = partsOf(d); return `${p.year}-${p.month}-${p.day}` };
+const hoy = () => dayOf(new Date());
+const addDays = (ds, n) => { const [y, m, d] = ds.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10) };
+function at(ds, min) { const [y, m, d] = ds.split('-').map(Number); const g = Date.UTC(y, m - 1, d, 0, min); const p = partsOf(new Date(g)); return new Date(g - (Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - g)) }
+const MES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const corto = s => { const [, m, d] = s.split('-').map(Number); return `${d} ${MES3[m - 1]}` };
+
+// ---------- Google: token de la cuenta de servicio ----------
+let TOK = null, TOK_EXP = 0;
+const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64uStr = s => b64u(new TextEncoder().encode(s));
+async function token(env) {
+  if (TOK && Date.now() < TOK_EXP) return TOK;
+  const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
+  const pem = sa.private_key.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+  const key = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(pem), c => c.charCodeAt(0)), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = b64uStr(JSON.stringify({ alg: 'RS256', typ: 'JWT' })) + '.' + b64uStr(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned));
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${unsigned}.${b64u(sig)}` });
+  const j = await r.json(); if (!j.access_token) throw new Error('token: ' + JSON.stringify(j));
+  TOK = j.access_token; TOK_EXP = Date.now() + 50 * 60e3; return TOK;
+}
+
+// ---------- Firestore REST ----------
+function enc(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (v instanceof Date) return { timestampValue: v.toISOString() };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(enc) } };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (typeof v === 'object') return { mapValue: { fields: encF(v) } };
+  return { stringValue: String(v) };
+}
+const encF = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined).map(([k, v]) => [k, enc(v)]));
+function dec(v) {
+  if ('stringValue' in v) return v.stringValue; if ('booleanValue' in v) return v.booleanValue;
+  if ('integerValue' in v) return Number(v.integerValue); if ('doubleValue' in v) return v.doubleValue;
+  if ('timestampValue' in v) return new Date(v.timestampValue); if ('nullValue' in v) return null;
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(dec);
+  if ('mapValue' in v) return decF(v.mapValue.fields || {});
+  return null;
+}
+const decF = f => Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, dec(v)]));
+const idOf = name => name.split('/').pop();
+const nameOf = path => `${DOCS}/${path}`;
+
+class DB {
+  constructor(env) { this.env = env }
+  async req(url, body, method) {
+    const r = await fetch(url, { method: method || (body ? 'POST' : 'GET'), headers: { Authorization: 'Bearer ' + await token(this.env), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    if (r.status === 404 && !body) return null;
+    const j = await r.json(); if (!r.ok) throw new Error(`Firestore ${r.status}: ${JSON.stringify(j).slice(0, 300)}`); return j;
+  }
+  async get(path) { const j = await this.req(`${FS}/${path}`); return j ? { id: idOf(j.name), ...decF(j.fields) } : null }
+  // q: {col, where:[[campo, op, valor]], fields:[...], limit, parent}
+  async query({ col, where = [], fields, limit, parent = ROOT }) {
+    const ops = { '==': 'EQUAL', '>=': 'GREATER_THAN_OR_EQUAL', '<=': 'LESS_THAN_OR_EQUAL', '<': 'LESS_THAN', '>': 'GREATER_THAN', in: 'IN' };
+    const f = where.map(([p, op, v]) => ({ fieldFilter: { field: { fieldPath: p }, op: ops[op], value: op === 'in' ? { arrayValue: { values: v.map(enc) } } : v && v.ref ? { referenceValue: nameOf(`${parent}/${col}/${v.ref}`) } : enc(v) } }));
+    const sq = { from: [{ collectionId: col }] };
+    if (f.length === 1) sq.where = f[0]; else if (f.length) sq.where = { compositeFilter: { op: 'AND', filters: f } };
+    if (fields) sq.select = { fields: fields.map(x => ({ fieldPath: x })) };
+    if (limit) sq.limit = limit;
+    const j = await this.req(`${FS}/${parent}:runQuery`, { structuredQuery: sq });
+    return j.filter(x => x.document).map(x => ({ id: idOf(x.document.name), ...decF(x.document.fields) }));
+  }
+  async batchGet(paths, fields) {
+    if (!paths.length) return {};
+    const j = await this.req(`${FS}:batchGet`, { documents: paths.map(nameOf), ...(fields ? { mask: { fieldPaths: fields } } : {}) });
+    const out = {}; for (const x of j) if (x.found) out[idOf(x.found.name)] = decF(x.found.fields); return out;
+  }
+  // writes: [{set: path, data, merge, stamp}] | [{del: path}]
+  async commit(writes) {
+    for (let i = 0; i < writes.length; i += 400) {
+      const ws = writes.slice(i, i + 400).map(w => {
+        if (w.del) return { delete: nameOf(w.del) };
+        const o = { update: { name: nameOf(w.set), fields: encF(w.data) } };
+        if (w.merge) o.updateMask = { fieldPaths: Object.keys(w.data).filter(k => w.data[k] !== undefined).map(k => /^[A-Za-z_][A-Za-z0-9_]*$/.test(k) ? k : '`' + k + '`') };
+        if (w.stamp) o.updateTransforms = [{ fieldPath: 'actualizado', setToServerValue: 'REQUEST_TIME' }];
+        return o;
+      });
+      if (ws.length) await this.req(`${FS}:commit`, { writes: ws });
+    }
+  }
+}
+
+// ---------- Tareas ----------
+const ACT_FIELDS = ['id', 'titulo', 'inicio', 'fin', 'estado', 'tipo', 'etapas', 'fuente', 'notionStatus', 'notionId', 'notionDone'];
+const etapas = a => a.etapas || [];
+function estado(a) { const e = etapas(a); if (a.tipo === 'tracker' && e.length) { const d = e.filter(x => x.completada).length; if (d === e.length) return 'Completada'; if (d > 0) return 'En curso' } return a.estado || 'Pendiente' }
+const finOf = a => a.fin || a.inicio;
+const cuenta = a => a && a.inicio && estado(a) !== 'Completada' && !(a.fuente === 'notion' && a.notionStatus && a.notionStatus !== STATUS_HOY);
+function avisosDeTarea(id, a) {
+  const out = {}; if (!cuenta(a)) return out;
+  const now = Date.now();
+  const add = (k, ds, min, titulo, cuerpo) => { if (!ds) return; const t = at(ds, min); if (t.getTime() > now) out[`${id}__${k}__${ds}`] = { tipo: 'tarea', actId: id, sendAt: t, titulo: titulo || '', cuerpo: cuerpo || '', tag: `${k}-${id}` } };
+  const fin = finOf(a);
+  if (a.inicio !== fin) add('ini', a.inicio, HORA_REC, 'Empieza hoy', a.titulo);
+  add('fin', fin, HORA_REC, 'Entrega hoy', a.titulo);
+  add('man', addDays(fin, -1), HORA_MANANA, 'Entrega mañana', `${a.titulo} · ${corto(fin)}`);
+  for (const e of etapas(a)) if (!e.completada && e.fecha) add('et' + String(e.id || '').replace(/[^\w-]/g, ''), e.fecha, HORA_REC, `Avance para hoy · ${a.titulo}`, e.titulo);
+  return out;
+}
+// Recalcula los avisos de varias tareas en un solo commit
+async function avisosTareas(db, tareas) {
+  if (!tareas.length) return 0;
+  const writes = [];
+  for (let i = 0; i < tareas.length; i += 30) {
+    const grupo = tareas.slice(i, i + 30);
+    const hay = await db.query({ col: 'avisos', where: [['actId', 'in', grupo.map(t => t.id)]], fields: ['actId'] });
+    for (const t of grupo) {
+      const quiero = avisosDeTarea(t.id, t);
+      hay.filter(h => h.actId === t.id && !quiero[h.id]).forEach(h => writes.push({ del: `${ROOT}/avisos/${h.id}` }));
+      for (const [k, v] of Object.entries(quiero)) writes.push({ set: `${ROOT}/avisos/${k}`, data: v });
+    }
+  }
+  await db.commit(writes); return writes.length;
+}
+
+// ---------- Rutinas ----------
+const toMin = s => { if (!s) return null; const [h, m] = s.split(':').map(Number); return h * 60 + (m || 0) };
+const fmtT = s => { const [h, m] = s.split(':'); return Number(h) + (m !== '00' ? ':' + m : '') };
+const dowOf = ds => { const [y, m, d] = ds.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay() };
+function addInterval(ds, n, u) { const [y, m, d] = ds.split('-').map(Number); const x = new Date(Date.UTC(y, m - 1, d)); if (u === 'meses') x.setUTCMonth(x.getUTCMonth() + n); else x.setUTCDate(x.getUTCDate() + n * (u === 'semanas' ? 7 : 1)); return x.toISOString().slice(0, 10) }
+function slotsDe(r, HOY, LOG) {
+  if (r.tipo === 'diaria') return r.ventanas && r.ventanas.length ? r.ventanas : [{}];
+  if (r.tipo === 'semanal') { const v = (r.dias || {})[dowOf(HOY)]; return v ? (v.length ? v : [{}]) : [] }
+  if (r.tipo === 'mensual') { const [y, m, d] = HOY.split('-').map(Number); const last = new Date(Date.UTC(y, m, 0)).getUTCDate(); return d === Math.min(Number(r.diaMes) || 1, last) ? [{}] : [] }
+  if (r.tipo === 'intervalo') { let ld = ''; for (const ds in LOG) if (ds <= HOY && LOG[ds][r.id + '_0'] && ds > ld) ld = ds; const nd = ld ? addInterval(ld, Number(r.cada) || 1, r.unidad || 'dias') : (r.desde || HOY); return nd <= HOY ? [{}] : [] }
+  return [];
+}
+async function avisosRutinas(db) {
+  const HOY = hoy(), now = Date.now();
+  const [cfg, ruts, viejos] = await Promise.all([db.get(ROOT), db.query({ col: 'rutinas' }), db.query({ col: 'avisos', where: [['dia', '==', HOY]], fields: ['tipo'] })]);
+  const DE = !!(cfg && cfg.rutinasDE);
+  const LOG = {};
+  const logs = await db.query({ col: 'rutinasLog', where: [['__name__', '>=', { ref: addDays(HOY, ruts.some(r => r.tipo === 'intervalo') ? -400 : 0) }]] }).catch(() => []);
+  logs.forEach(l => { const { id, ...x } = l; LOG[id] = x });
+  const writes = viejos.filter(v => v.tipo === 'rutina').map(v => ({ del: `${ROOT}/avisos/${v.id}` }));
+  for (const r of ruts) {
+    if (r.activa === false) continue;
+    slotsDe(r, HOY, LOG).forEach((w, i) => {
+      if (LOG[HOY] && LOG[HOY][r.id + '_' + i]) return;
+      const a = toMin(w.ini), f = toMin(w.fin);
+      const t = at(HOY, Math.max(0, a != null ? a : f != null ? f - 180 : 9 * 60));
+      if (t.getTime() <= now) return;
+      const name = DE ? (r.nombreDe || r.nombre) : r.nombre;
+      const when = w.ini && w.fin ? `${fmtT(w.ini)}–${fmtT(w.fin)}` : w.ini ? (DE ? 'ab ' : 'desde ') + fmtT(w.ini) : w.fin ? (DE ? 'bis ' : 'antes de las ') + fmtT(w.fin) : (DE ? 'heute' : 'hoy');
+      writes.push({ set: `${ROOT}/avisos/rut__${r.id}__${i}__${HOY}`, data: { tipo: 'rutina', rutId: r.id, slot: i, dia: HOY, sendAt: t, titulo: name || '', cuerpo: (DE ? 'Routine · ' : 'Rutina · ') + when, tag: `rut-${r.id}-${i}` } });
+    });
+  }
+  await db.commit(writes);
+}
+
+// ---------- Resumen ----------
+function avisoResumen(devId, dev) {
+  const HOY = hoy(), path = `${ROOT}/avisos/res__${devId}__${HOY}`;
+  if (!dev || !dev.token || dev.resumen === false) return { del: path };
+  const t = at(HOY, Number(dev.horaResumen ?? 8) * 60);
+  if (t.getTime() <= Date.now()) return null;
+  return { set: path, data: { tipo: 'resumen', devId, dia: HOY, sendAt: t, titulo: 'Tu día', cuerpo: '', tag: 'resumen' } };
+}
+async function textoResumen(db) {
+  const HOY = hoy();
+  const [p, c] = await Promise.all(['Pendiente', 'En curso'].map(e => db.query({ col: 'actividades', where: [['estado', '==', e]], fields: ACT_FIELDS })));
+  const ab = p.concat(c).filter(cuenta);
+  const activas = ab.filter(a => a.inicio <= HOY && finOf(a) >= HOY), entregan = ab.filter(a => finOf(a) === HOY), atrasadas = ab.filter(a => finOf(a) < HOY);
+  const partes = [`${activas.length} activas`];
+  if (entregan.length) partes.push(`${entregan.length} entregan hoy`);
+  if (atrasadas.length) partes.push(`${atrasadas.length} atrasada${atrasadas.length > 1 ? 's' : ''}`);
+  const lista = (entregan.length ? entregan : activas).slice(0, 3).map(a => a.titulo).join(', ');
+  return partes.join(' · ') + (lista ? `\n${lista}` : '');
+}
+
+// ---------- Envío (FCM HTTP v1) ----------
+async function push(env, db, dev, title, body, tag) {
+  const r = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, {
+    method: 'POST', headers: { Authorization: 'Bearer ' + await token(env), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: { token: dev.token, notification: { title, body }, webpush: { notification: { title, body, icon: APP_URL + 'icons/icon-192.png', badge: APP_URL + 'icons/icon-192.png', tag: tag || 'tracker' }, fcm_options: { link: APP_URL } } } }),
+  });
+  if (r.ok) return true;
+  const t = await r.text();
+  console.warn('push', dev.id, r.status, t.slice(0, 200));
+  if (r.status === 404 || /UNREGISTERED|INVALID_ARGUMENT/.test(t)) await db.commit([{ del: `${ROOT}/dispositivos/${dev.id}` }]);
+  return false;
+}
+
+// ---------- Cada minuto ----------
+async function cadaMinuto(env) {
+  const db = new DB(env);
+  const desde = new Date(Date.now() - 3 * 60e3);
+  const [acts, ruts, devsCambio, due] = await Promise.all([
+    db.query({ col: 'actividades', where: [['actualizado', '>=', desde]], fields: ACT_FIELDS }),
+    db.query({ col: 'rutinas', where: [['actualizado', '>=', desde]], fields: ['nombre'] }),
+    db.query({ col: 'dispositivos', where: [['actualizado', '>=', desde]] }),
+    db.query({ col: 'avisos', where: [['sendAt', '<=', new Date()]], limit: 20 }),
+  ]);
+  // 1) Recalcular lo que cambió
+  if (acts.length) {
+    await avisosTareas(db, acts);
+    for (const a of acts) if (a.fuente === 'notion' && a.notionId && estado(a) === 'Completada' && !a.notionDone) {
+      try { await notion(env, 'pages/' + a.notionId, 'PATCH', { properties: { [STATUS_PROP]: { status: { name: STATUS_DONE } } } }); await db.commit([{ set: `${ROOT}/actividades/${a.id}`, data: { notionDone: true, notionStatus: STATUS_DONE }, merge: true }]) }
+      catch (e) { console.warn('Done en Notion', e.message) }
+    }
+  }
+  if (ruts.length) await avisosRutinas(db);
+  if (devsCambio.length) await db.commit(devsCambio.map(d => avisoResumen(d.id, d)).filter(Boolean));
+  // 2) Mandar lo que ya toca
+  if (!due.length) return;
+  const devs = (await db.query({ col: 'dispositivos' })).filter(d => d.token);
+  const actIds = [...new Set(due.filter(x => x.tipo === 'tarea').map(x => x.actId))];
+  const actsNow = await db.batchGet(actIds.map(i => `${ROOT}/actividades/${i}`), ACT_FIELDS);
+  let log = null, resumen = null; const borrar = [];
+  for (const x of due) {
+    borrar.push({ del: `${ROOT}/avisos/${x.id}` });
+    if (Date.now() - x.sendAt.getTime() > 6 * 3600e3) continue;   // atorado hace mucho: no se manda
+    try {
+      if (x.tipo === 'rutina') {
+        if (!log) log = (await db.get(`${ROOT}/rutinasLog/${x.dia}`)) || {};
+        if (log[`${x.rutId}_${x.slot}`]) continue;
+        for (const d of devs.filter(v => v.rutinas !== false)) await push(env, db, d, x.titulo, x.cuerpo, x.tag);
+      } else if (x.tipo === 'resumen') {
+        const d = devs.find(v => v.id === x.devId); if (!d || d.resumen === false) continue;
+        if (resumen == null) resumen = await textoResumen(db);
+        await push(env, db, d, x.titulo, resumen, x.tag);
+      } else if (x.tipo === 'tarea') {
+        if (!cuenta(actsNow[x.actId])) continue;   // ya la completaste o la borraste
+        for (const d of devs.filter(v => v.recordatorios !== false)) await push(env, db, d, x.titulo, x.cuerpo, x.tag);
+      } else {
+        for (const d of devs) await push(env, db, d, x.titulo || 'Recordatorio', x.cuerpo || '', x.tag || x.id);
+      }
+    } catch (e) { console.error('aviso', x.id, e.message) }
+  }
+  await db.commit(borrar);
+  console.log(`Enviados ${due.length} avisos`);
+}
+
+// ---------- Diario ----------
+async function diario(env) {
+  const db = new DB(env);
+  await avisosRutinas(db);
+  const devs = await db.query({ col: 'dispositivos' });
+  await db.commit(devs.map(d => avisoResumen(d.id, d)).filter(Boolean));
+  const acts = await db.query({ col: 'actividades', where: [['fin', '>=', addDays(hoy(), -1)]], fields: ACT_FIELDS });
+  const n = await avisosTareas(db, acts.filter(cuenta));
+  console.log(`Diario · ${acts.length} tareas · ${n} cambios`);
+}
+
+// ---------- Notion ----------
+async function notion(env, path, method = 'GET', body) {
+  const r = await fetch('https://api.notion.com/v1/' + path, { method, headers: { Authorization: `Bearer ${env.NOTION_TOKEN}`, 'Notion-Version': '2022-06-28', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json(); if (!r.ok) { const e = new Error(`Notion ${r.status}: ${j.message || ''}`); e.status = r.status; throw e } return j;
+}
+const plain = rt => (rt || []).map(t => t.plain_text).join('').trim();
+let GRUPOS = null, GRUPOS_AT = 0;
+async function grupos(env) {
+  if (GRUPOS && Date.now() - GRUPOS_AT < 3600e3) return GRUPOS;
+  const info = await notion(env, 'databases/' + DB_ID);
+  const st = info.properties[STATUS_PROP]?.status || { options: [], groups: [] }, g = {};
+  for (const gr of st.groups || []) for (const oid of gr.option_ids || []) { const o = st.options.find(x => x.id === oid); if (o) g[o.name] = gr.name.toLowerCase() }
+  GRUPOS = g; GRUPOS_AT = Date.now(); return g;
+}
+const cmpKeys = ['titulo', 'inicio', 'fin', 'notas', 'estado', 'notionStatus', 'notionUrl', 'notionDone', 'categoria'];
+const nid = pgId => 'N' + pgId.replace(/-/g, '');
+function mapPagina(pg, prev, G) {
+  const HOY = hoy(), isComplete = s => (G[s] || '').includes('complete'), isProgress = s => s === 'Started' || (G[s] || '').includes('progress');
+  const pr = pg.properties || {};
+  const titulo = plain(Object.values(pr).find(x => x.type === 'title')?.title) || '(sin título)';
+  const fecha = Object.values(pr).find(x => x.type === 'date')?.date;
+  const desc = Object.values(pr).find(x => x.type === 'rich_text');
+  const status = pr[STATUS_PROP]?.status?.name || '';
+  let ini = fecha?.start?.slice(0, 10) || '', fin = (fecha?.end || fecha?.start || '').slice(0, 10);
+  if (!ini) { ini = status === STATUS_HOY ? HOY : dayOf(new Date(pg.created_time)); fin = ini }
+  if (!fin || fin < ini) fin = ini;
+  let est;
+  if (prev && prev.notionStatus === status && prev.estado) est = prev.estado;
+  else if (isComplete(status)) est = 'Completada';
+  else if (status === STATUS_HOY) est = prev?.estado && prev.estado !== 'Completada' ? prev.estado : 'Pendiente';
+  else est = isProgress(status) ? 'En curso' : 'Pendiente';
+  const data = { id: nid(pg.id), titulo, inicio: ini, fin, notas: plain(desc?.rich_text), categoria: 'trabajo', estado: est, fuente: 'notion', notionId: pg.id, notionUrl: pg.url, notionStatus: status, notionDone: isComplete(status) ? true : !!(prev?.notionDone && est === 'Completada') };
+  if (prev && cmpKeys.every(k => JSON.stringify(prev[k] ?? '') === JSON.stringify(data[k] ?? ''))) return null;
+  if (!prev) { data.tipo = 'simple'; data.etapas = [] }
+  return { set: `${ROOT}/actividades/${data.id}`, data, merge: true, stamp: true };
+}
+const esDeLaBase = pg => (pg.parent?.database_id || '').replace(/-/g, '') === DB_ID;
+// Trae de Notion lo editado desde `since` y guarda solo lo que cambió
+async function notionDesde(env, since) {
+  const db = new DB(env), G = await grupos(env);
+  let pages = [], cursor;
+  do { const r = await notion(env, `databases/${DB_ID}/query`, 'POST', { page_size: 100, start_cursor: cursor, filter: { timestamp: 'last_edited_time', last_edited_time: { on_or_after: since } } }); pages = pages.concat(r.results); cursor = r.has_more ? r.next_cursor : undefined } while (cursor && pages.length < 400);
+  const prev = await db.batchGet(pages.map(p => `${ROOT}/actividades/${nid(p.id)}`), cmpKeys);
+  const writes = [], borrar = [];
+  for (const pg of pages) { if (pg.archived || pg.in_trash) { borrar.push({ del: `${ROOT}/actividades/${nid(pg.id)}` }); continue } const w = mapPagina(pg, prev[nid(pg.id)], G); if (w) writes.push(w) }
+  await db.commit(writes.concat(borrar));
+  return { revisadas: pages.length, cambiadas: writes.length + borrar.length };
+}
+async function webhook(env, body) {
+  const db = new DB(env);
+  if (body.verification_token) { await db.commit([{ set: `${ROOT}/config/notionWebhook`, data: { verification_token: body.verification_token, at: new Date().toISOString() } }]); return }
+  const ent = body.entity || {}; if (ent.type !== 'page' || !ent.id) return;
+  const path = `${ROOT}/actividades/${nid(ent.id)}`;
+  if (body.type === 'page.deleted') { await db.commit([{ del: path }]); return }
+  let pg; try { pg = await notion(env, 'pages/' + ent.id) } catch (e) { if (e.status === 404) await db.commit([{ del: path }]); return }
+  if (!esDeLaBase(pg)) return;   // otra página de Notion: se ignora
+  if (pg.archived || pg.in_trash) { await db.commit([{ del: path }]); return }
+  const w = mapPagina(pg, await db.get(path), await grupos(env));
+  if (w) await db.commit([w]);
+}
+
+// ---------- Entradas ----------
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
+const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json', ...CORS } });
+export default {
+  async fetch(req, env, ctx) {
+    const u = new URL(req.url);
+    if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+    try {
+      if (u.pathname === '/notion' && req.method === 'POST') { await webhook(env, await req.json().catch(() => ({}))); return new Response('ok') }
+      if (u.pathname === '/notion-ahora') return json({ ok: true, ...(await notionDesde(env, new Date(Date.now() - 2 * 864e5).toISOString())) });
+      if (u.pathname === '/estado') { const db = new DB(env); const av = await db.query({ col: 'avisos', fields: ['tipo', 'sendAt', 'titulo'] }); return json({ ok: true, avisos: av.length, proximos: av.sort((a, b) => a.sendAt - b.sendAt).slice(0, 8).map(a => ({ tipo: a.tipo, titulo: a.titulo, cuando: a.sendAt })) }) }
+      return new Response('TRACKING-DBOS worker ✓');
+    } catch (e) { console.error(e); return json({ ok: false, error: e.message }, 500) }
+  },
+  async scheduled(ev, env, ctx) {
+    if (ev.cron === '5 6 * * *') return diario(env);
+    if (ev.cron === '30 9 * * *') { const r = await notionDesde(env, new Date(Date.now() - 26 * 3600e3).toISOString()); console.log('Notion diario', JSON.stringify(r)); return }
+    return cadaMinuto(env);
+  },
+};

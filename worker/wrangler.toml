@@ -1,0 +1,12 @@
+name = "tracking-dbos"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+account_id = "428c52aa30fae15a4e68ad39ef00c797"
+
+[triggers]
+# UTC: cada minuto · 06:05 = 00:05 Chihuahua (diario) · 09:30 = 03:30 (repaso de Notion)
+crons = ["* * * * *", "5 6 * * *", "30 9 * * *"]
+
+[observability]
+enabled = true

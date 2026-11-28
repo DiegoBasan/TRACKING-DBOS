@@ -219,9 +219,9 @@ function bindRoutines() {
   });
   v.querySelectorAll('[data-rd]').forEach(b => b.onclick = () => { const n = Y(addD(P(RDAY), +b.dataset.rd)); if (n <= TODAY) { RDAY = n; render() } });
   v.querySelectorAll('[data-gd]').forEach(b => b.onclick = () => { RDAY = b.dataset.gd; render() });
-  const de = v.querySelector('[data-de]'); if (de) de.onclick = () => { DE = !DE; try { localStorage.setItem('tracker-de', DE ? '1' : '0') } catch (e) {} ROOT.set({ rutinasDE: DE }, { merge: true }).catch(() => {}); render() };
+  const de = v.querySelector('[data-de]'); if (de) de.onclick = () => { DE = !DE; try { localStorage.setItem('tracker-de', DE ? '1' : '0') } catch (e) {} ROOT.set({ rutinasDE: DE, rutinasDEAt: TS() }, { merge: true }).catch(() => {}); render() };
   v.querySelectorAll('[data-redit]').forEach(b => b.onclick = () => openRoutineForm(b.dataset.redit));
-  v.querySelectorAll('[data-ract]').forEach(b => b.onclick = () => RUT_COL.doc(b.dataset.ract).set({ activa: true }, { merge: true }));
+  v.querySelectorAll('[data-ract]').forEach(b => b.onclick = () => RUT_COL.doc(b.dataset.ract).set({ activa: true, actualizado: TS() }, { merge: true }));
 }
 
 /* ---------- Formulario de rutina ---------- */
