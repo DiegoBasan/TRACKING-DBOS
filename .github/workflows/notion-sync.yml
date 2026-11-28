@@ -1,8 +1,6 @@
 name: Sincronizar Notion
 
 on:
-  schedule:
-    - cron: '4,19,34,49 * * * *'   # cada 15 min (GitHub puede retrasarlo unos minutos)
   workflow_dispatch:
     inputs:
       full:

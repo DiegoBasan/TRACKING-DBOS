@@ -1,8 +1,6 @@
 name: Notificaciones
 
 on:
-  schedule:
-    - cron: '13 * * * *'   # cada hora (GitHub puede retrasarlo unos minutos)
   workflow_dispatch:
     inputs:
       modo:

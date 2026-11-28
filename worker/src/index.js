@@ -318,7 +318,11 @@ async function notionDesde(env, since) {
 }
 async function webhook(env, body) {
   const db = new DB(env);
-  if (body.verification_token) { await db.commit([{ set: `${ROOT}/config/notionWebhook`, data: { verification_token: body.verification_token, at: new Date().toISOString() } }]); return }
+  if (body.verification_token) {
+    await caches.default.put(new Request('https://cache.tracking-dbos/notion-vt'), new Response(body.verification_token, { headers: { 'Cache-Control': 'max-age=86400' } }));
+    try { await db.commit([{ set: `${ROOT}/config/notionWebhook`, data: { verification_token: body.verification_token, at: new Date().toISOString() } }]) } catch (e) { console.warn('vt en Firestore', e.message) }
+    return;
+  }
   const ent = body.entity || {}; if (ent.type !== 'page' || !ent.id) return;
   const path = `${ROOT}/actividades/${nid(ent.id)}`;
   if (body.type === 'page.deleted') { await db.commit([{ del: path }]); return }
@@ -339,6 +343,17 @@ export default {
     try {
       if (u.pathname === '/notion' && req.method === 'POST') { await webhook(env, await req.json().catch(() => ({}))); return new Response('ok') }
       if (u.pathname === '/notion-ahora') return json({ ok: true, ...(await notionDesde(env, new Date(Date.now() - 2 * 864e5).toISOString())) });
+      if (u.pathname === '/widget') {   // datos para los widgets de Scriptable, con caché de 10 min (1 lectura por tarea cada 10 min, sin importar cuántos widgets)
+        const key = new Request('https://cache.tracking-dbos/widget-v1');
+        const hit = await caches.default.match(key);
+        if (hit) return new Response(hit.body, { headers: { 'Content-Type': 'application/json', 'X-Cache': 'HIT', ...CORS } });
+        const db = new DB(env);
+        const j = await db.req(`${FS}/${ROOT}:runQuery`, { structuredQuery: { from: [{ collectionId: 'actividades' }], where: { fieldFilter: { field: { fieldPath: 'fin' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: addDays(hoy(), -45) } } } } });
+        const body = JSON.stringify({ documents: j.filter(x => x.document).map(x => x.document) });
+        ctx.waitUntil(caches.default.put(key, new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=600' } })));
+        return new Response(body, { headers: { 'Content-Type': 'application/json', 'X-Cache': 'MISS', ...CORS } });
+      }
+      if (u.pathname === '/notion-verificacion') { const c = await caches.default.match(new Request('https://cache.tracking-dbos/notion-vt')); return new Response(c ? await c.text() : 'aún no llega', { headers: CORS }) }
       if (u.pathname === '/estado') { const db = new DB(env); const av = await db.query({ col: 'avisos', fields: ['tipo', 'sendAt', 'titulo'] }); return json({ ok: true, avisos: av.length, proximos: av.sort((a, b) => a.sendAt - b.sendAt).slice(0, 8).map(a => ({ tipo: a.tipo, titulo: a.titulo, cuando: a.sendAt })) }) }
       return new Response('TRACKING-DBOS worker ✓');
     } catch (e) { console.error(e); return json({ ok: false, error: e.message }, 500) }
