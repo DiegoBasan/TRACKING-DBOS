@@ -24,7 +24,7 @@ const t = parts(new Date(now.getTime() + 24 * 3600e3));
 const MANANA = `${t.year}-${t.month}-${t.day}`;
 const MES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const corto = s => { const [, m, d] = s.split('-').map(Number); return `${d} ${MES3[m - 1]}`; };
-const HORARIA = Number(p.minute || 0) < 5 || MODO === 'prueba';   // corrida "completa" una vez por hora
+const HORARIA = Number(p.minute || 0) < 5 || MODO === 'prueba' || MODO === 'completa';   // corrida "completa" una vez por hora
 console.log(`Hoy ${HOY} ${HORA}:${p.minute} (${TZ}) · modo ${MODO} · ${HORARIA ? 'completa' : 'ligera'}`);
 
 // ---- Datos

@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       modo:
-        description: 'auto = lo normal · prueba = manda un aviso de prueba a todos los dispositivos'
+        description: 'auto = lo normal · completa = revisa todo ya · prueba = manda un aviso de prueba a todos los dispositivos'
         type: choice
-        options: [auto, prueba]
+        options: [auto, completa, prueba]
         default: prueba
 
 concurrency: notificaciones

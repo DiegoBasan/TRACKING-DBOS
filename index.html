@@ -1522,6 +1522,9 @@ function openSettings(){
       <label class="f" style="margin-bottom:8px"><span>API key de Gemini</span><input id="gK" type="password" value="${esc(GEM.key)}" placeholder="AIza…" autocapitalize="off" autocorrect="off"></label>
       <label class="f" style="margin-bottom:4px"><span>Modelo</span><input id="gM" value="${esc(GEM.model)}" autocapitalize="off" autocorrect="off"></label>
       <p class="note" style="margin:6px 0 4px">Se guarda solo en este dispositivo. Consíguela en aistudio.google.com → Get API key.</p></div></div>
+    <div class="dcard" style="margin-bottom:12px"><div class="h">${ic('refresh')} Actualizar manual</div><div class="in" style="padding:10px 14px">
+      <label class="f" style="margin-bottom:4px"><span>Token de GitHub</span><input id="ghK" type="password" value="${esc(GH)}" placeholder="github_pat_…" autocapitalize="off" autocorrect="off"></label>
+      <p class="note" style="margin:6px 0 4px">Con esto el botón ↻ de arriba trae Notion y revisa los avisos en ese momento. Se guarda solo en este dispositivo (el mismo token de cron-job.org).</p></div></div>
     <div class="dcard" style="margin-bottom:12px"><div class="h">${ic('bell')} Notificaciones</div><div class="in" style="padding:4px 14px">
       <div class="tg" style="display:block;line-height:1.45;color:var(--ink2)">${estado}</div>
       ${on?`
@@ -1542,7 +1545,7 @@ function openSettings(){
       <div class="kv"><span>Colección</span><b>tracking-dbos</b></div>
       <div class="kv"><span>Actividades</span><b>${ACTS.length}</b></div>
     </div></div>
-    <p class="note">Los avisos se revisan cada 5 minutos; pueden tardar un poco.</p>`);
+    <p class="note">Rutinas, avisos programados y resumen: cada 5 min. Inicios y entregas de tareas: cada hora (o al tocar ↻).</p>`);
   const s=$('sheet');
   s.querySelector('[data-close]').onclick=closeSheet;
   s.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{THEME=b.dataset.th;try{localStorage.setItem('tracker-theme',THEME)}catch(e){}applyTheme();s.querySelectorAll('[data-th]').forEach(x=>x.classList.toggle('on',x===b))});
@@ -1554,6 +1557,7 @@ function openSettings(){
   if(tb)tb.onclick=async()=>{try{const r=await getReg();await r.showNotification('Tracker',{body:'Así se verán tus avisos ✓',icon:'icons/icon-192.png',badge:'icons/icon-192.png',tag:'prueba'})}catch(e){toast('Error: '+(e.message||e))}};
   const sg=()=>{GEM={key:$('gK').value.trim(),model:$('gM').value.trim()||GEM_DEF};try{localStorage.setItem('tracker-gemini',JSON.stringify(GEM))}catch(e){}};
   $('gK').onchange=sg;$('gM').onchange=sg;
+  $('ghK').onchange=()=>{GH=$('ghK').value.trim();try{localStorage.setItem('tracker-gh',GH)}catch(e){}toast(GH?'Token guardado':'Token borrado')};
   s.querySelector('[data-openlay]').onclick=()=>{closeSheet();S.view='cal';render();openLayout()};
   const pW=$('pW');if(pW)pW.onchange=()=>{S.wrap=pW.checked;try{localStorage.setItem('tracker-wrap',S.wrap?'1':'0')}catch(e){}render()};
   const pH=$('pH');if(pH)pH.onchange=()=>setPref('horaResumen',+pH.value);
@@ -1570,7 +1574,14 @@ applyTheme();
 $('btnRefresh').innerHTML=ic('refresh');
 $('btnCfg').innerHTML=ic('gear');
 $('btnCfg').onclick=openSettings;
-$('btnRefresh').onclick=()=>COL.get({source:'server'}).then(q=>{ingest(q.docs.map(d=>d.data()));render();setSync('on');toast('Actualizado')}).catch(()=>{setSync('off');toast('Sin conexión')});
+let GH='';try{GH=localStorage.getItem('tracker-gh')||''}catch(e){}
+async function ghRun(wf,inputs){const r=await fetch(`https://api.github.com/repos/DiegoBasan/TRACKING-DBOS/actions/workflows/${wf}/dispatches`,{method:'POST',headers:{Authorization:'Bearer '+GH,Accept:'application/vnd.github+json','Content-Type':'application/json'},body:JSON.stringify({ref:'main',...(inputs?{inputs}:{})})});if(r.status!==204)throw new Error('GitHub '+r.status);}
+$('btnRefresh').onclick=async()=>{
+  if(!GH){toast('Pon tu token de GitHub en Ajustes → Actualizar manual');return}
+  const b=$('btnRefresh');b.disabled=true;b.style.opacity=.5;
+  try{await Promise.all([ghRun('notion-sync.yml'),ghRun('notificaciones.yml',{modo:'completa'})]);toast('Actualizando Notion y avisos… (≈1 min)')}
+  catch(e){toast(String(e.message).includes('401')?'Token de GitHub inválido':'No se pudo: '+e.message)}
+  setTimeout(()=>{b.disabled=false;b.style.opacity=1},4000)};
 setSync('busy');
 render();
 COL.onSnapshot({includeMetadataChanges:true},snap=>{
