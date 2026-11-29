@@ -138,6 +138,9 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
 .cd{background:color-mix(in srgb,var(--c) 9%,var(--card));color:var(--mut);text-decoration:line-through;text-decoration-thickness:1.5px}
 .cd .wm,.ico.cd svg{opacity:.45}
 .pressing{transform:scale(.94)}
+.dragging{opacity:.35}
+.dghost{position:fixed;z-index:90;pointer-events:none;transform:translate(-50%,-50%) rotate(-2deg);box-shadow:0 10px 28px rgba(0,0,0,.28);opacity:.95;white-space:nowrap;overflow:hidden}
+.day.dropover{border-color:var(--ink);background:color-mix(in srgb,var(--c,#888) 14%,var(--card))}
 
 /* Panel del día / filas */
 .dp h2{margin:2px 2px 0;font-size:20px;font-weight:800;letter-spacing:-.4px}
@@ -715,7 +718,11 @@ const catOf=a=>CATS[a.categoria]?a.categoria:detectCat(autoText(a));
 const iconOf=a=>(a.icono&&ICONS[a.icono])?a.icono:(detectIcon(autoText(a))||CATS[catOf(a)].i);
 /* En modo Todo: azul = Notion, naranja = tuyas, morado = Elia */
 const ORIGIN={notion:'#3b82f6',elia:'#8b5cf6',mine:'#f97316'};
-const colorOf=a=>S.nmode==='all'?(ORIGIN[a.fuente]||ORIGIN.mine):CATS[catOf(a)].c;
+/* Rojo: tareas de Notion con status HOY / TF HOY (modo activable) y tareas personales con alarma */
+const HOT='#ef4444';
+let REDHOY=false;try{REDHOY=localStorage.getItem('tracker-redhoy')==='1'}catch(e){}
+const isHot=a=>(a.fuente==='notion'&&REDHOY&&/^(TF )?HOY$/i.test(String(a.notionStatus||'').replace(/\s+/g,' ').trim()))||(srcOf(a)==='mine'&&a.alarma==='1');
+const colorOf=a=>isHot(a)?HOT:S.nmode==='all'?(ORIGIN[a.fuente]||ORIGIN.mine):CATS[catOf(a)].c;
 
 /* =========================================================
    FECHAS
@@ -750,7 +757,7 @@ const ROOT=db.collection('tracking-dbos').doc('app');
 const COL=ROOT.collection('actividades');
 const DEV=ROOT.collection('dispositivos');
 const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
-const FIELDS=['id','titulo','inicio','fin','estado','tipo','notas','categoria','icono','orden','fuente','notionUrl','notionStatus'];
+const FIELDS=['id','titulo','inicio','fin','estado','tipo','notas','categoria','icono','orden','fuente','notionUrl','notionStatus','alarma'];
 
 /* =========================================================
    ESTADO
@@ -1112,7 +1119,7 @@ function calTools(){
     <div class="mseg"><button data-nm="hoy" class="${S.nmode!=='all'?'on':''}"><span class="nbadge sm">N</span> HOY</button><button data-nm="all" class="${S.nmode==='all'?'on':''}">Todo</button></div>
     ${S.cmode==='mes'?`<button class="mchip ${S.wrap?'on':''}" data-wrap title="Texto completo">${ic('wrap')}</button>`:''}
   </div>
-  <div class="olegend">${[['notion','Notion'],['mine','Mías'],['elia','Elia']].filter(([k])=>k!=='elia'||ELIA.length||S.hide.has('elia')).map(([k,n])=>`<button data-src="${k}" class="${S.hide.has(k)?'off':''}"><i style="background:${ORIGIN[k]}"></i>${n}</button>`).join('')}${S.cmode==='mes'?`<button class="mtxt ${S.allt?'on':''}" data-allt>${S.allt?'Todas':'Resumen'}</button>`:''}</div>`;
+  <div class="olegend">${[['notion','Notion'],['mine','Mías'],['elia','Elia']].filter(([k])=>k!=='elia'||ELIA.length||S.hide.has('elia')).map(([k,n])=>`<button data-src="${k}" class="${S.hide.has(k)?'off':''}"><i style="background:${ORIGIN[k]}"></i>${n}</button>`).join('')}${S.cmode==='mes'?`<button class="mtxt ${S.allt?'on':''}" data-allt>${S.allt?'Todas':'Resumen'}</button>`:''}<button class="mtxt ${REDHOY?'on':''}" data-redhoy style="color:${HOT}">${REDHOY?'Rojo HOY ✓':'Rojo HOY'}</button></div>`;
 }
 /* Vista por semana: un renglón por día, tareas grandes a lo ancho */
 function focoView(){
@@ -1216,6 +1223,7 @@ function bindView(){
   v.querySelectorAll('[data-wv]').forEach(e=>e.onclick=()=>{S.sel=Y(addD(P(S.sel),+e.dataset.wv));const d=P(S.sel);S.month=new Date(d.getFullYear(),d.getMonth(),1);render()});
   v.querySelectorAll('[data-cm]').forEach(e=>e.onclick=()=>{S.cmode=e.dataset.cm;try{localStorage.setItem('tracker-cmode',S.cmode)}catch(er){}render()});
   v.querySelectorAll('[data-allt]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();S.allt=!S.allt;try{localStorage.setItem('tracker-allt',S.allt?'1':'0')}catch(er){}render();toast(S.allt?'Mostrando todas las tareas':'Vista resumida')});
+  v.querySelectorAll('[data-redhoy]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();REDHOY=!REDHOY;try{localStorage.setItem('tracker-redhoy',REDHOY?'1':'0')}catch(er){}render();toast(REDHOY?'HOY y TF HOY en rojo':'Colores normales')});
   v.querySelectorAll('[data-src]').forEach(e=>e.onclick=()=>{const k=e.dataset.src;S.hide.has(k)?S.hide.delete(k):S.hide.add(k);try{localStorage.setItem('tracker-hide',JSON.stringify([...S.hide]))}catch(er){}applyFilter();render()});
   v.querySelectorAll('[data-nm]').forEach(e=>e.onclick=()=>{S.nmode=e.dataset.nm;try{localStorage.setItem('tracker-nmode',S.nmode)}catch(er){}applyFilter();render();
     if(S.nmode==='all')toast(`Todo: ${RAW.filter(a=>a.fuente==='notion').length} de Notion · azul Notion, naranja tuyas, morado Elia`)});
@@ -1288,10 +1296,27 @@ function bindLP(el){
 }
 function lpClose(){if(!LP)return;LP.bub?.remove();LP.ov?.remove();LP.el.classList.remove('pressing');LP=null}
 function lpCancel(){if(!LP)return;clearTimeout(LP.timer);LP.el.classList.remove('pressing');LP=null}
+/* Día del calendario bajo el puntero (las barras tapan la celda, por eso se busca en toda la pila) */
+function dayAt(x,y){return document.elementsFromPoint(x,y).find(el=>el.classList&&el.classList.contains('day')&&el.dataset.day)||null}
+/* Mueve la tarea conservando su duración */
+function moverActividad(a,nuevoInicio){
+  const shift=dd(a.inicio,nuevoInicio);
+  const nuevo={...a,inicio:nuevoInicio,fin:Y(addD(P(a.fin),shift))};
+  saveAct(nuevo,stOf(a.id),null,true);
+  toast('Movida a '+sh(nuevoInicio));
+}
 function lpActivate(){
   if(!LP)return;
   const a=ACTS.find(x=>x.id===LP.id);if(!a||a.fuente==='elia'){lpCancel();return}
   LP.active=true;LP.a=a;
+  /* Computadora: mantener presionada y arrastrar = mover a otra fecha (solo tareas propias) */
+  if(!LP.click&&matchMedia('(hover:hover) and (pointer:fine)').matches){
+    if(srcOf(a)!=='mine'){toast('Solo se pueden mover tareas tuyas');lpCancel();return}
+    LP.drag=true;LP.el.classList.add('dragging');
+    const g=LP.el.cloneNode(true);g.classList.remove('pressing','dragging');g.classList.add('dghost');
+    g.style.width=LP.el.offsetWidth+'px';g.style.left=LP.x0+'px';g.style.top=LP.y0+'px';
+    document.body.append(g);LP.ghost=g;navigator.vibrate?.(12);return;
+  }
   navigator.vibrate?.(12);
   const cur=LP_ORDER.indexOf(status(a));LP.cur=cur;LP.sel=cur;
   const ov=document.createElement('div');ov.className='lpov';
@@ -1309,12 +1334,24 @@ function lpMove(e){
   if(!LP||LP.click)return;
   const dx=e.clientX-LP.x0,dy=e.clientY-LP.y0;
   if(!LP.active){if(Math.hypot(dx,dy)>12)lpCancel();return}
+  if(LP.drag){
+    LP.ghost.style.left=e.clientX+'px';LP.ghost.style.top=e.clientY+'px';
+    const dEl=dayAt(e.clientX,e.clientY);
+    if(dEl!==LP.over){LP.over?.classList.remove('dropover');LP.over=dEl;dEl?.classList.add('dropover')}
+    return;
+  }
   const sel=Math.max(0,Math.min(2,LP.cur+Math.round(dy/40)));
   if(sel!==LP.sel){LP.sel=sel;navigator.vibrate?.(6);LP.bub.querySelectorAll('.lpi').forEach((x,i)=>x.classList.toggle('on',i===sel))}
 }
 function lpEnd(e){
   if(!LP||LP.click)return;
   const L=LP;clearTimeout(L.timer);L.el.classList.remove('pressing');LP=null;
+  if(L.drag){
+    L.ghost.remove();L.el.classList.remove('dragging');L.over?.classList.remove('dropover');
+    const dEl=dayAt(e.clientX,e.clientY),nuevo=dEl?.dataset.day;
+    if(nuevo&&nuevo!==L.a.inicio)moverActividad(L.a,nuevo);
+    return;
+  }
   if(L.active){
     L.bub.remove();L.ov.remove();
     if(L.sel!==L.cur)setState(L.a,LP_ORDER[L.sel]);
@@ -1434,6 +1471,7 @@ function openForm(id,day,preDest){
       ${showIcons?`<div class="igrid"><div class="igl"><button data-ico="" class="${!a.icono?'on':''}" title="Auto">${ic('sparkle')}</button></div>
         ${ICON_GROUPS.map(([g,list])=>`<div class="igrp">${g}</div><div class="igl">${list.map(k=>`<button data-ico="${k}" class="${a.icono===k?'on':''}">${ic(k)}</button>`).join('')}</div>`).join('')}</div>`:''}
     </div>
+    <div class="tg"><div>Alarma<small>La tarea se pone en rojo</small></div><label class="sw"><input type="checkbox" id="fAl" ${a.alarma==='1'?'checked':''}><i></i></label></div>
 
 `:''}
     ${dest==='mine'&&tipo==='tracker'?`<div class="f"><span>Avances (paradas del tracker)</span>
@@ -1443,7 +1481,7 @@ function openForm(id,day,preDest){
     <button class="big" data-save>${ic('check')} Guardar</button></div>`);
     const s=$('sheet');
     s.querySelector('[data-close]').onclick=closeSheet;
-    const grab=()=>{a.titulo=$('fT').value;a.notas=$('fN').value;
+    const grab=()=>{a.titulo=$('fT').value;a.notas=$('fN').value;if($('fAl'))a.alarma=$('fAl').checked?'1':'';
       if(dest==='elia'){ev.place=$('ePl')?.value||'';if($('eT1')){ev.time=$('eT1').value;ev.endTime=$('eT2').value}}
       s.querySelectorAll('[data-st]').forEach(e=>draft[+e.dataset.st].titulo=e.value);s.querySelectorAll('[data-sd]').forEach(e=>draft[+e.dataset.sd].fecha=e.value)};
     const repaint=()=>{grab();const y=s.scrollTop;paint();$('sheet').scrollTop=y};repaintX=repaint;
