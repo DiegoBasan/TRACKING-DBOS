@@ -354,6 +354,50 @@ function fechaDe(f) {
   if (di >= 0) { const cur = dowOf(HOY); return addDays(HOY, ((di - cur + 7) % 7) || 7) }
   const d = new Date(f); return isNaN(d) ? HOY : dayOf(d);
 }
+const MIS_CATS = [['Auto', ''], ['Personal', 'personal'], ['Casa', 'casa'], ['Compras', 'compras'], ['Cotidiano', 'cotidiano'], ['Salud', 'salud'], ['Carro', 'carro'], ['Emprendimiento', 'emprende'], ['Urgente', 'urgente'], ['Trabajo', 'trabajo'], ['Elia', 'elia']];
+const E_TYPES = [['Plan', 'plan'], ['Cita', 'cita'], ['Viaje', 'viaje'], ['Cumpleaños', 'cumple'], ['Aniversario', 'aniversario'], ['Pendiente', 'pendiente'], ['Otro', 'otro']];
+const E_CATS = [['Comida', 'comida'], ['Salida', 'salida'], ['Aventura', 'aventura'], ['Viaje', 'viaje'], ['En casa', 'casa'], ['Cultura', 'cultura'], ['Deporte', 'deporte'], ['Detalle', 'detalle'], ['Otro', 'otro']];
+const norm = x => String(x || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const pick = (list, v) => (list.find(([l, k]) => norm(l) === norm(v) || norm(k) === norm(v)) || [])[1];
+async function eliaSesion(env, cfg) {
+  if (!cfg.elia) throw new Error('Falta conectar Elia: en la app, Ajustes → Atajos de iPhone → Actualizar conexión');
+  const t = await (await fetch(`https://securetoken.googleapis.com/v1/token?key=${ELIA_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(cfg.elia.refresh)}` })).json();
+  if (!t.id_token) throw new Error('No pude entrar a Nuestros Planes; vuelve a conectar en la app');
+  if (t.refresh_token && t.refresh_token !== cfg.elia.refresh) { cfg.elia.refresh = t.refresh_token; await env.KV.put('atajos', JSON.stringify(cfg)) }
+  const base = `https://firestore.googleapis.com/v1/projects/${ELIA_PROJECT}/databases/(default)/documents/planes/${cfg.elia.cid}`;
+  const H = { Authorization: 'Bearer ' + t.id_token, 'Content-Type': 'application/json' };
+  return { base, H, uid: cfg.elia.uid, async pareja() { const r = await fetch(base, { headers: H }); const j = await r.json(); return decF(j.fields || {}) }, async crear(col, doc) { const r = await fetch(`${base}/${col}`, { method: 'POST', headers: H, body: JSON.stringify({ fields: encF(doc) }) }); if (!r.ok) throw new Error('Nuestros Planes no lo aceptó (' + r.status + ')') } };
+}
+const propios = p => (Array.isArray(p.tipos) ? p.tipos : []).filter(t => t && t.k && t.l).map(t => [String(t.l), t.k]);
+async function opciones(env, u) {
+  const cfg = JSON.parse((await env.KV.get('atajos')) || '{}');
+  if (!cfg.clave || u.searchParams.get('k') !== cfg.clave) return json(['Clave incorrecta'], 403);
+  const para = norm(u.searchParams.get('para'));
+  try {
+    if (para.startsWith('trab') || para.startsWith('notion')) { await grupos(env); return json(OPCIONES.filter(o => o.grupo.includes('to-do') || o.grupo.includes('progress')).map(o => o.name)) }
+    if (para.startsWith('elia')) { const s = await eliaSesion(env, cfg); return json(E_TYPES.concat(propios(await s.pareja())).map(x => x[0])) }
+    if (para.startsWith('idea-q') || para === 'quien') { const s = await eliaSesion(env, cfg); const n = (await s.pareja()).names || {}; return json(Object.values(n).concat('Los dos')) }
+    if (para.startsWith('idea')) { const s = await eliaSesion(env, cfg); return json(E_CATS.concat(propios(await s.pareja())).map(x => x[0])) }
+    return json(MIS_CATS.map(x => x[0]));
+  } catch (e) { return json([e.message], 500) }
+}
+async function idea(env, u, req) {
+  const txt = (m, s = 200) => new Response(m, { status: s, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...CORS } });
+  const cfg = JSON.parse((await env.KV.get('atajos')) || '{}');
+  let b = {}; try { b = req.method === 'POST' ? await req.json() : {} } catch (e) { }
+  const q = k => b[k] ?? u.searchParams.get(k);
+  if (!cfg.clave || q('k') !== cfg.clave) return txt('Clave incorrecta', 403);
+  const titulo = String(q('titulo') || q('texto') || '').trim(); if (!titulo) return txt('Falta la idea', 400);
+  try {
+    const s = await eliaSesion(env, cfg), p = await s.pareja();
+    const cat = pick(E_CATS.concat(propios(p)), q('tipo')) || 'otro';
+    const names = p.names || {}, quien = norm(q('quien'));
+    const by = Object.keys(names).find(uid => norm(names[uid]) === quien) || s.uid;
+    const now = Date.now();
+    await s.crear('ideas', { title: titulo, by, icon: '', emoji: '', cat, note: String(q('nota') || ''), activities: [], costs: [], budget: 0, place: String(q('lugar') || ''), link: '', related: [], likes: {}, done: false, owner: s.uid, createdAt: now, updatedAt: now });
+    return txt(`✓ Idea guardada · ${names[by] || ''}`);
+  } catch (e) { return txt(e.message, 500) }
+}
 async function agregar(env, u, req) {
   const txt = (m, s = 200) => new Response(m, { status: s, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...CORS } });
   const cfg = JSON.parse((await env.KV.get('atajos')) || '{}');
@@ -363,23 +407,25 @@ async function agregar(env, u, req) {
   const texto = String(q('texto') || '').trim(); if (!texto) return txt('Falta el texto', 400);
   const para = String(q('para') || 'personal').toLowerCase(), fecha = fechaDe(q('fecha'));
   if (para.startsWith('trab') || para.startsWith('notion')) {
-    const pg = await notion(env, 'pages', 'POST', { parent: { database_id: DB_ID }, properties: { Tarea: { title: [{ text: { content: texto.slice(0, 1900) } }] }, [STATUS_PROP]: { status: { name: STATUS_HOY } }, Fecha: { date: { start: fecha } } } });
+    await grupos(env); const st = (OPCIONES.find(o => norm(o.name) === norm(q('tipo'))) || {}).name || STATUS_HOY;
+    const pg = await notion(env, 'pages', 'POST', { parent: { database_id: DB_ID }, properties: { Tarea: { title: [{ text: { content: texto.slice(0, 1900) } }] }, [STATUS_PROP]: { status: { name: st } }, Fecha: { date: { start: fecha } } } });
     const w = mapPagina(pg, null, await grupos(env)); if (w) await new DB(env).commit([w]);
-    return txt(`✓ Trabajo (Notion) · ${corto(fecha)}`);
+    return txt(`✓ Notion · ${st} · ${corto(fecha)}`);
   }
   if (para.startsWith('elia') || para.startsWith('plan')) {
-    if (!cfg.elia) return txt('Falta conectar Elia: en la app, Ajustes → Atajos → Activar', 400);
-    const t = await (await fetch(`https://securetoken.googleapis.com/v1/token?key=${ELIA_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(cfg.elia.refresh)}` })).json();
-    if (!t.id_token) return txt('No pude entrar a Nuestros Planes; vuelve a activar Atajos en la app', 400);
-    if (t.refresh_token && t.refresh_token !== cfg.elia.refresh) { cfg.elia.refresh = t.refresh_token; await env.KV.put('atajos', JSON.stringify(cfg)) }
-    const now = Date.now();
-    const doc = { title: texto, type: 'plan', date: fecha, endDate: null, allDay: true, time: '', endTime: '', repeat: 'no', planId: null, place: '', note: '', remind: ['7d', '1d', '0d', '1h'], createdBy: cfg.elia.uid, createdAt: now, updatedAt: now };
-    const r = await fetch(`https://firestore.googleapis.com/v1/projects/${ELIA_PROJECT}/databases/(default)/documents/planes/${cfg.elia.cid}/eventos`, { method: 'POST', headers: { Authorization: 'Bearer ' + t.id_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: encF(doc) }) });
-    if (!r.ok) return txt('Nuestros Planes no lo aceptó (' + r.status + ')', 500);
-    return txt(`✓ Elia · ${corto(fecha)}`);
+    try {
+      const S = await eliaSesion(env, cfg), now = Date.now();
+      const tipo = pick(E_TYPES.concat(propios(await S.pareja())), q('tipo')) || 'plan';
+      if (tipo === 'pendiente') {
+        await S.crear('pendientes', { t: texto, para: 'ambos', due: fecha, note: '', done: false, doneAt: null, doneBy: null, createdBy: S.uid, createdAt: now, updatedAt: now });
+        return txt(`✓ Pendiente de Elia · ${corto(fecha)}`);
+      }
+      await S.crear('eventos', { title: texto, type: tipo, date: fecha, endDate: null, allDay: true, time: '', endTime: '', repeat: 'no', planId: null, place: '', note: '', remind: ['7d', '1d', '0d', '1h'], createdBy: S.uid, createdAt: now, updatedAt: now });
+      return txt(`✓ Elia · ${corto(fecha)}`);
+    } catch (e) { return txt(e.message, 500) }
   }
   const id = 'A' + Date.now().toString(36).toUpperCase();
-  await new DB(env).commit([{ set: `${ROOT}/actividades/${id}`, data: { id, titulo: texto, inicio: fecha, fin: fecha, estado: 'Pendiente', tipo: 'simple', notas: '', categoria: '', icono: '', orden: '', fuente: 'atajo', etapas: [] }, stamp: true }]);
+  await new DB(env).commit([{ set: `${ROOT}/actividades/${id}`, data: { id, titulo: texto, inicio: fecha, fin: fecha, estado: 'Pendiente', tipo: 'simple', notas: '', categoria: pick(MIS_CATS, q('tipo')) || '', icono: '', orden: '', fuente: 'atajo', etapas: [] }, stamp: true }]);
   return txt(`✓ Personal · ${corto(fecha)}`);
 }
 
@@ -424,6 +470,8 @@ export default {
       }
       if (u.pathname === '/atajos-registrar' && req.method === 'POST') return json(await atajosRegistrar(env, await req.json().catch(() => ({}))));
       if (u.pathname === '/agregar') return await agregar(env, u, req);
+      if (u.pathname === '/opciones') return await opciones(env, u);
+      if (u.pathname === '/idea') return await idea(env, u, req);
       if (u.pathname === '/estado') { const db = new DB(env); const av = await db.query({ col: 'avisos', fields: ['tipo', 'sendAt', 'titulo'] }); return json({ ok: true, avisos: av.length, proximos: av.sort((a, b) => a.sendAt - b.sendAt).slice(0, 8).map(a => ({ tipo: a.tipo, titulo: a.titulo, cuando: a.sendAt })) }) }
       return new Response('TRACKING-DBOS worker ✓');
     } catch (e) { console.error(e); return json({ ok: false, error: e.message }, 500) }
