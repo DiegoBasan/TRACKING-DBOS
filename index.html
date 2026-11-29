@@ -1383,13 +1383,14 @@ function openDetail(id){
 /* =========================================================
    FORMULARIO
    ========================================================= */
-function openForm(id,day){
+function openForm(id,day,preDest){
   const src=id?ACTS.find(x=>x.id===id):null;
   const a=src?{...src}:{id:'',titulo:'',inicio:day||TODAY,fin:day||TODAY,estado:'Pendiente',tipo:'simple',notas:'',categoria:'',icono:''};
   let draft=id?stOf(id).map(s=>({...s})):[];
-  let tipo=a.tipo,showIcons=false,dest='mine',nst='HOY';
+  let tipo=a.tipo,showIcons=false,dest=preDest||'mine',nst='HOY';
   const ev={type:'plan',allDay:true,time:'',endTime:'',place:'',repeat:'no',remind:['7d','1d','0d','1h']};
   const ELIA_OK=!id&&typeof eliaListo==='function'&&eliaListo();
+  if(dest==='elia'&&!ELIA_OK)dest='mine';
   if(!id&&!NST.length)cargarNST().then(()=>{if(dest==='notion')repaintX()});let repaintX=()=>{};
   const pk={s:a.inicio,e:a.fin,m:new Date(P(a.inicio).getFullYear(),P(a.inicio).getMonth(),1),pending:false};
 
@@ -1632,6 +1633,13 @@ $('btnRefresh').innerHTML=ic('refresh');
 $('btnCfg').innerHTML=ic('gear');
 $('btnCfg').onclick=openSettings;
 const FN='https://tracking-dbos.diegoletobanuelos.workers.dev/';
+// Link rápido para Atajos: …/TRACKING-DBOS/#nueva  (o #nueva-mia, #nueva-notion, #nueva-elia)
+function linkRapido(){const h=location.hash.toLowerCase();if(!h.startsWith('#nueva'))return;
+  const d={'#nueva-mia':'mine','#nueva-personal':'mine','#nueva-notion':'notion','#nueva-trabajo':'notion','#nueva-elia':'elia'}[h]||'mine';
+  history.replaceState(null,'',location.pathname);
+  const go=()=>{openForm(null,TODAY,d);setTimeout(()=>$('fT')?.focus(),300)};
+  if(d==='elia'&&typeof eliaListo==='function'&&!eliaListo()){let n=0;const t=setInterval(()=>{if(eliaListo()||++n>16){clearInterval(t);go()}},250)}else setTimeout(go,400)}
+addEventListener('hashchange',linkRapido);addEventListener('load',linkRapido);
 let NST=[];try{NST=JSON.parse(localStorage.getItem('tracker-nst')||'[]')}catch(e){}
 const NST_COL={default:'#9b9a97',gray:'#9b9a97',brown:'#a0745b',orange:'#e0802f',yellow:'#d6a72b',green:'#4c9a6a',blue:'#3b82f6',purple:'#8b5cf6',pink:'#d4537e',red:'#e24b4a'};
 async function cargarNST(){try{const j=await(await fetch(FN+'notion-estados')).json();if(j.ok&&j.opciones){NST=j.opciones;localStorage.setItem('tracker-nst',JSON.stringify(NST))}}catch(e){}return NST}
