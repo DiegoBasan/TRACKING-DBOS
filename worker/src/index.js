@@ -274,12 +274,13 @@ async function notion(env, path, method = 'GET', body) {
   const j = await r.json(); if (!r.ok) { const e = new Error(`Notion ${r.status}: ${j.message || ''}`); e.status = r.status; throw e } return j;
 }
 const plain = rt => (rt || []).map(t => t.plain_text).join('').trim();
-let GRUPOS = null, GRUPOS_AT = 0;
+let GRUPOS = null, GRUPOS_AT = 0, OPCIONES = [];
 async function grupos(env) {
   if (GRUPOS && Date.now() - GRUPOS_AT < 3600e3) return GRUPOS;
   const info = await notion(env, 'databases/' + DB_ID);
   const st = info.properties[STATUS_PROP]?.status || { options: [], groups: [] }, g = {};
   for (const gr of st.groups || []) for (const oid of gr.option_ids || []) { const o = st.options.find(x => x.id === oid); if (o) g[o.name] = gr.name.toLowerCase() }
+  OPCIONES = (st.options || []).map(o => ({ name: o.name, color: o.color, grupo: g[o.name] || '' }));
   GRUPOS = g; GRUPOS_AT = Date.now(); return g;
 }
 const cmpKeys = ['titulo', 'inicio', 'fin', 'notas', 'estado', 'notionStatus', 'notionUrl', 'notionDone', 'categoria'];
@@ -354,6 +355,24 @@ export default {
         return new Response(body, { headers: { 'Content-Type': 'application/json', 'X-Cache': 'MISS', ...CORS } });
       }
       if (u.pathname === '/notion-verificacion') { const t = env.KV ? await env.KV.get('notion-vt') : null; return new Response(t || 'aún no llega', { headers: CORS }) }
+      if (u.pathname === '/notion-estados') { await grupos(env); return json({ ok: true, opciones: OPCIONES }) }
+      if (u.pathname === '/notion-crear' && req.method === 'POST') {   // nueva tarea en el Task Tracker de Notion
+        const b = await req.json(); if (!b.titulo) return json({ ok: false, error: 'Falta título' }, 400);
+        const props = { Tarea: { title: [{ text: { content: String(b.titulo).slice(0, 1900) } }] }, [STATUS_PROP]: { status: { name: b.status || STATUS_HOY } } };
+        if (b.inicio) props.Fecha = { date: { start: b.inicio, ...(b.fin && b.fin !== b.inicio ? { end: b.fin } : {}) } };
+        if (b.notas) props['Descripción'] = { rich_text: [{ text: { content: String(b.notas).slice(0, 1900) } }] };
+        const pg = await notion(env, 'pages', 'POST', { parent: { database_id: DB_ID }, properties: props });
+        const w = mapPagina(pg, null, await grupos(env)); if (w) await new DB(env).commit([w]);
+        return json({ ok: true, id: nid(pg.id), url: pg.url });
+      }
+      if (u.pathname === '/notion-estado' && req.method === 'POST') {   // cambiar el STATUS de una tarea de Notion
+        const b = await req.json(); if (!b.notionId || !b.status) return json({ ok: false, error: 'Faltan datos' }, 400);
+        const pg = await notion(env, 'pages/' + b.notionId, 'PATCH', { properties: { [STATUS_PROP]: { status: { name: b.status } } } });
+        const db = new DB(env), path = `${ROOT}/actividades/${nid(pg.id)}`, G = await grupos(env);
+        const prev = await db.get(path); if (prev && !G[b.status]?.includes('complete') && prev.estado === 'Completada') prev.estado = 'Pendiente';
+        const w = mapPagina(pg, prev ? { ...prev, notionStatus: '' } : null, G); if (w) await db.commit([w]);
+        return json({ ok: true });
+      }
       if (u.pathname === '/estado') { const db = new DB(env); const av = await db.query({ col: 'avisos', fields: ['tipo', 'sendAt', 'titulo'] }); return json({ ok: true, avisos: av.length, proximos: av.sort((a, b) => a.sendAt - b.sendAt).slice(0, 8).map(a => ({ tipo: a.tipo, titulo: a.titulo, cuando: a.sendAt })) }) }
       return new Response('TRACKING-DBOS worker ✓');
     } catch (e) { console.error(e); return json({ ok: false, error: e.message }, 500) }

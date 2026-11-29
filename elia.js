@@ -112,8 +112,33 @@ function eliaDetail(a) {
       ${kv('Creado por', a.eBy)}${kv('Nota', a.notas)}
     </div></div>
     <a class="nlink" href="https://eliaflores.github.io/Personal/planes/" target="_blank" rel="noopener"><span class="nbadge eb">E</span> Abrir en Nuestros Planes ${ic('ext')}</a>
-    <p class="note">Solo lectura: se edita desde la app de Elia.</p></div>`);
-  document.getElementById('sheet').querySelector('[data-close]').onclick = closeSheet;
+    ${a.eKind === 'pendiente' ? `<button class="big ${a.estado === 'Completada' ? 'ghost' : ''}" data-ehecho>${ic('check')} ${a.estado === 'Completada' ? 'Marcar como pendiente' : 'Marcar como hecho'}</button>` : ''}
+    <p class="note">Para editar o borrar, ábrelo en Nuestros Planes.</p></div>`);
+  const sh_ = document.getElementById('sheet');
+  sh_.querySelector('[data-close]').onclick = closeSheet;
+  const hb = sh_.querySelector('[data-ehecho]');
+  if (hb) hb.onclick = () => eliaHecho(a.id.replace('elia:pe:', ''), a.estado !== 'Completada').then(() => { closeSheet(); toast('Listo en Nuestros Planes') }).catch(e => toast('No se pudo: ' + e.message));
+}
+
+/* ---------- Escribir en Nuestros Planes ---------- */
+const eliaListo = () => !!(E.user && E.cid && E.db);
+function eliaTipos() {   // [[clave, nombre]] incluidos los tipos propios de Elia
+  const base = Object.entries(E_TIPOS).filter(([k]) => k !== 'pendiente').map(([k, v]) => [k, v[0]]);
+  return base.concat(Object.entries(E.tipos).map(([k, v]) => [k, v[0]]));
+}
+function eliaHecho(pid, done) {
+  return E.db.collection('planes').doc(E.cid).collection('pendientes').doc(pid).update({ done, doneAt: done ? Date.now() : null, doneBy: done ? E.user.uid : null, updatedAt: Date.now() });
+}
+// ev: {title, type, date, endDate, allDay, time, endTime, repeat, place, note, remind}
+function eliaCrearEvento(ev) {
+  const now = Date.now();
+  const multi = ev.endDate && ev.endDate > ev.date;
+  return E.db.collection('planes').doc(E.cid).collection('eventos').add({
+    title: ev.title, type: ev.type || 'plan', date: ev.date, endDate: multi ? ev.endDate : null,
+    allDay: multi ? true : !!ev.allDay, time: multi || ev.allDay ? '' : (ev.time || ''), endTime: multi || ev.allDay ? '' : (ev.endTime || ''),
+    repeat: multi ? 'no' : (ev.repeat || 'no'), planId: null, place: ev.place || '', note: ev.note || '',
+    remind: ev.remind || ['7d', '1d', '0d', '1h'], createdBy: E.user.uid, createdAt: now, updatedAt: now,
+  });
 }
 
 /* ---------- Ajustes ---------- */

@@ -528,6 +528,19 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
 .sw input:checked+i::after{transform:translateX(19px)}
 .tg select{border:0;background:var(--soft);border-radius:10px;padding:7px 9px;font-weight:700}
 .note{font-size:12px;color:var(--mut);line-height:1.45;margin:10px 4px 0}
+.etimes{display:grid;grid-template-columns:1fr 1fr;gap:10px}.seg.dest .dt{width:9px;height:9px;border-radius:3px;display:inline-block}
+@keyframes girar{to{transform:rotate(360deg)}}.girando svg{animation:girar .8s linear infinite}
+.foco{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.fcol{background:var(--soft);border-radius:16px;padding:6px;border:2px solid transparent;display:flex;flex-direction:column;gap:6px;min-height:220px}
+.fcol.mid{border-color:var(--ink)}
+.fhead{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;padding:6px 4px;border-radius:11px}
+.fhead small{font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}.fhead b{font-size:16px}
+.fcol.tod .fhead{background:var(--ink);color:var(--inv)}.fcol.tod .fhead small{color:var(--inv);opacity:.75}
+.fitems{display:flex;flex-direction:column;gap:5px}
+.wki.fi{align-items:flex-start;font-size:13px;padding:7px 7px}.wki.fi .tx{white-space:normal;overflow:visible;text-overflow:clip;word-break:normal;overflow-wrap:break-word;hyphens:auto}
+.wki.fi svg{flex:none;margin-top:1px}
+@media (min-width:900px){.foco{gap:12px}.fcol{padding:10px;min-height:420px}.wki.fi{font-size:16px;padding:10px 12px}.fhead b{font-size:20px}
+  .bar{font-size:14.5px!important;height:25px!important;line-height:25px!important}:root{--laneH:26px}.day{min-height:140px}.cal.wrap .bar{height:auto!important;line-height:1.25!important}.dow{font-size:13px}.wki{font-size:16px}}
 </style>
 </head>
 <body>
@@ -1055,6 +1068,7 @@ function stepper(a,inter){
    ========================================================= */
 function calView(){
   if(S.cmode==='sem')return weekView();
+  if(S.cmode==='foco')return focoView();
   const m=S.month,first=new Date(m.getFullYear(),m.getMonth(),1),lastD=new Date(m.getFullYear(),m.getMonth()+1,0);
   const start=addD(first,-first.getDay());
   const end=addD(lastD,6-lastD.getDay());
@@ -1092,13 +1106,31 @@ function calView(){
 }
 function calTools(){
   return`<div class="mtools">
-    <div class="mseg"><button data-cm="mes" class="${S.cmode==='mes'?'on':''}">Mes</button><button data-cm="sem" class="${S.cmode==='sem'?'on':''}">Semana</button></div>
+    <div class="mseg"><button data-cm="mes" class="${S.cmode==='mes'?'on':''}">Mes</button><button data-cm="sem" class="${S.cmode==='sem'?'on':''}">Semana</button><button data-cm="foco" class="${S.cmode==='foco'?'on':''}">3 días</button></div>
     <div class="mseg"><button data-nm="hoy" class="${S.nmode!=='all'?'on':''}"><span class="nbadge sm">N</span> HOY</button><button data-nm="all" class="${S.nmode==='all'?'on':''}">Todo</button></div>
     ${S.cmode==='mes'?`<button class="mchip ${S.wrap?'on':''}" data-wrap title="Texto completo">${ic('wrap')}</button>`:''}
   </div>
   <div class="olegend">${[['notion','Notion'],['mine','Mías'],['elia','Elia']].filter(([k])=>k!=='elia'||ELIA.length||S.hide.has('elia')).map(([k,n])=>`<button data-src="${k}" class="${S.hide.has(k)?'off':''}"><i style="background:${ORIGIN[k]}"></i>${n}</button>`).join('')}${S.cmode==='mes'?`<button class="mtxt ${S.allt?'on':''}" data-allt>${S.allt?'Todas':'Resumen'}</button>`:''}</div>`;
 }
 /* Vista por semana: un renglón por día, tareas grandes a lo ancho */
+function focoView(){
+  const sel=P(S.sel),REL={[Y(addD(new Date(),-1))]:'Ayer',[TODAY]:'Hoy',[Y(addD(new Date(),1))]:'Mañana'};
+  let cols='';
+  for(let i=-1;i<=1;i++){
+    const d=addD(sel,i),ds=Y(d);
+    const L=ACTS.filter(a=>a.inicio<=ds&&a.fin>=ds).sort(byOrder);
+    cols+=`<div class="fcol ${ds===TODAY?'tod':''} ${i===0?'mid':''}">
+      <button class="fhead" data-day="${ds}"><small>${REL[ds]||DIAS[d.getDay()]}</small><b>${d.getDate()} ${MES3[d.getMonth()]}</b></button>
+      <div class="fitems">${L.map(a=>{const s=status(a),p=prog(a);
+        return`<div class="wki fi ${stCls(s)}" style="--c:${colorOf(a)}" data-lp="${esc(a.id)}">${ic(iconOf(a))}<span class="tx">${esc(a.titulo)}</span>${isTrk(a)&&p.n?`<small>${p.d}/${p.n}</small>`:''}${a.fuente==='notion'?'<span class="nbadge sm">N</span>':a.fuente==='elia'?'<span class="nbadge sm eb">E</span>':''}</div>`}).join('')||'<span class="wkempty">—</span>'}</div></div>`;
+  }
+  return`<div class="calwrap"><div class="card">
+    <div class="mhead"><b>${DIAS[sel.getDay()]} ${sel.getDate()} ${MES[sel.getMonth()]}</b>
+      <div class="nav"><button class="today" data-today>Hoy</button><button data-wv="-1">${ic('left')}</button><button data-wv="1">${ic('right')}</button></div></div>
+    ${calTools()}
+    <div class="foco">${cols}</div>
+  </div><div class="side">${dayPanel()}${notesCard()}</div></div>`;
+}
 function weekView(){
   const sel=P(S.sel),ws=addD(sel,-sel.getDay()),we=addD(ws,6);
   const title=ws.getMonth()===we.getMonth()?`${ws.getDate()} – ${we.getDate()} ${MES[we.getMonth()]}`:`${ws.getDate()} ${MES3[ws.getMonth()]} – ${we.getDate()} ${MES3[we.getMonth()]}`;
@@ -1324,10 +1356,16 @@ function openDetail(id){
     ${t&&p.n?`<div class="tl">${p.st.map((x,i)=>`<div class="tli ${x.completada?'ok':''}" data-stage="${i}">
       <div class="tm">${sh(x.completada&&x.completadaEn?x.completadaEn:x.fecha)}<small>${x.completada?'Completado':'Plan'}</small></div>
       <div class="ck">${x.completada?ic('check'):''}</div><div class="tx"><b>${esc(x.titulo)}</b><br><span style="color:var(--mut);font-size:11.5px">Meta ${shY(x.fecha)}</span></div></div>`).join('')}</div>`:''}
+    ${a.fuente==='notion'&&a.notionId?`<span class="flbl">Status en Notion</span><div class="cats" id="dNst">${NST.length?nstChips(a.notionStatus,'data-dnst'):'<span class="note">Cargando…</span>'}</div>`:''}
     ${a.fuente==='notion'&&a.notionUrl?`<a class="nlink" href="${esc(a.notionUrl)}" target="_blank" rel="noopener"><span class="nbadge">N</span> Abrir en Notion ${ic('ext')}</a>`:''}
     <div class="acts"><button data-edit>${ic('edit')} Editar</button><button class="del" data-del>${ic('trash')} Eliminar</button></div></div>`);
   const sh_=$('sheet');
   sh_.querySelector('[data-close]').onclick=closeSheet;
+  if(a.fuente==='notion'&&a.notionId){
+    const bind=()=>sh_.querySelectorAll('[data-dnst]').forEach(b=>b.onclick=async()=>{const st=b.dataset.dnst;sh_.querySelectorAll('[data-dnst]').forEach(x=>x.classList.toggle('on',x===b));
+      try{const j=await(await fetch(FN+'notion-estado',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({notionId:a.notionId,status:st})})).json();if(!j.ok)throw new Error(j.error);toast('Notion: '+st)}catch(e){toast('No se pudo: '+e.message)}});
+    if(NST.length)bind();else cargarNST().then(()=>{const d=$('dNst');if(d){d.innerHTML=nstChips(a.notionStatus,'data-dnst');bind()}});
+  }
   sh_.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openForm(a.id));
   const setStage=(i,val)=>{const st=p.st.map(x=>({...x}));st[i].completada=val;st[i].completadaEn=val?TODAY:'';saveAct({...a,estado:autoEstado(st)},st,id,true)};
   const nb=sh_.querySelector('[data-next]');if(nb)nb.onclick=()=>setStage(p.st.indexOf(nxt),true);
@@ -1349,7 +1387,10 @@ function openForm(id,day){
   const src=id?ACTS.find(x=>x.id===id):null;
   const a=src?{...src}:{id:'',titulo:'',inicio:day||TODAY,fin:day||TODAY,estado:'Pendiente',tipo:'simple',notas:'',categoria:'',icono:''};
   let draft=id?stOf(id).map(s=>({...s})):[];
-  let tipo=a.tipo,showIcons=false;
+  let tipo=a.tipo,showIcons=false,dest='mine',nst='HOY';
+  const ev={type:'plan',allDay:true,time:'',endTime:'',place:'',repeat:'no',remind:['7d','1d','0d','1h']};
+  const ELIA_OK=!id&&typeof eliaListo==='function'&&eliaListo();
+  if(!id&&!NST.length)cargarNST().then(()=>{if(dest==='notion')repaintX()});let repaintX=()=>{};
   const pk={s:a.inicio,e:a.fin,m:new Date(P(a.inicio).getFullYear(),P(a.inicio).getMonth(),1),pending:false};
 
   const catNow=()=>CATS[a.categoria]?a.categoria:detectCat(autoText(a));
@@ -1363,15 +1404,23 @@ function openForm(id,day){
     <label class="f"><input id="fT" class="ttl-in" value="${esc(a.titulo)}" placeholder="¿Qué hay que hacer?"></label>
     <div class="det" id="fDet"></div>
     <div style="height:10px"></div>
-    <div class="seg"><button data-tipo="simple" class="${tipo==='simple'?'on':''}">${ic('task')} Simple</button><button data-tipo="tracker" class="${tipo==='tracker'?'on':''}">${ic('route')} Con avances</button></div>
+    ${!id?`<span class="flbl">Guardar en</span><div class="seg dest"><button data-dest="mine" class="${dest==='mine'?'on':''}"><i class="dt" style="background:${ORIGIN.mine}"></i> Mías</button><button data-dest="notion" class="${dest==='notion'?'on':''}"><i class="dt" style="background:${ORIGIN.notion}"></i> Notion</button>${ELIA_OK?`<button data-dest="elia" class="${dest==='elia'?'on':''}"><i class="dt" style="background:${ORIGIN.elia}"></i> Elia</button>`:''}</div><div style="height:10px"></div>`:''}
+    ${dest==='notion'?`<span class="flbl">Status en Notion</span><div class="cats">${NST.length?nstChips(nst,'data-fnst'):'<span class="note">Cargando status…</span>'}</div>`:''}
+    ${dest==='elia'?`<span class="flbl">Tipo</span><div class="cats">${eliaTipos().map(([k,n])=>`<button class="chip ${ev.type===k?'on':''}" data-etype="${k}" style="--c:${ORIGIN.elia}"><i class="dt"></i>${esc(n)}</button>`).join('')}</div>
+      <div class="tg" style="margin-top:8px"><div>Todo el día</div><label class="sw"><input type="checkbox" id="eAll" ${ev.allDay?'checked':''}><i></i></label></div>
+      ${ev.allDay?'':`<div class="etimes"><label class="f"><span>Empieza</span><input type="time" id="eT1" value="${ev.time}"></label><label class="f"><span>Termina</span><input type="time" id="eT2" value="${ev.endTime}"></label></div>`}
+      <label class="f"><span>Lugar</span><input id="ePl" value="${esc(ev.place)}" placeholder="Opcional"></label>
+      <span class="flbl">Se repite</span><div class="seg">${[['no','No'],['semanal','Semana'],['mensual','Mes'],['anual','Año']].map(([k,n])=>`<button data-erep="${k}" class="${ev.repeat===k?'on':''}">${n}</button>`).join('')}</div>
+      <span class="flbl">Avisar</span><div class="cats">${[['7d','1 semana antes'],['1d','1 día antes'],['0d','El mismo día'],['1h','1 hora antes']].map(([k,n])=>`<button class="chip ${ev.remind.includes(k)?'on':''}" data-erem="${k}" style="--c:${ORIGIN.elia}"><i class="dt"></i>${n}</button>`).join('')}</div>`:''}
+    ${dest==='mine'?`<div class="seg"><button data-tipo="simple" class="${tipo==='simple'?'on':''}">${ic('task')} Simple</button><button data-tipo="tracker" class="${tipo==='tracker'?'on':''}">${ic('route')} Con avances</button></div>
 
     <div class="strow"><div class="lb2">Estado<small>${tipo==='tracker'&&draft.length?'Automático según avances':'Desliza ↑ ↓ o toca'}</small></div>
-      <div class="wheel ${tipo==='tracker'&&draft.length?'dis':''}" id="fW"><div class="wt">${STATES.map((s,i)=>`<div class="wi s${i} ${i===stI?'on':''}"><i></i>${s}</div>`).join('')}</div></div></div>
+      <div class="wheel ${tipo==='tracker'&&draft.length?'dis':''}" id="fW"><div class="wt">${STATES.map((s,i)=>`<div class="wi s${i} ${i===stI?'on':''}"><i></i>${s}</div>`).join('')}</div></div></div>`:''}
 
     <span class="flbl">Fechas</span>
     <div class="mc" id="mc"></div>
 
-    <span class="flbl">Categoría</span>
+    ${dest==='mine'?`<span class="flbl">Categoría</span>
     <div class="cats" id="fCats">
       <button class="chip ${!CATS[a.categoria]?'on':''}" data-cat="" style="--c:${CATS[autoCat].c}">${ic('sparkle')} Auto · ${CATS[autoCat].n}</button>
       ${CAT_ORDER.concat('general').map(k=>`<button class="chip ${a.categoria===k?'on':''}" data-cat="${k}" style="--c:${CATS[k].c}"><i class="dt"></i>${CATS[k].n}</button>`).join('')}
@@ -1383,7 +1432,8 @@ function openForm(id,day){
         ${ICON_GROUPS.map(([g,list])=>`<div class="igrp">${g}</div><div class="igl">${list.map(k=>`<button data-ico="${k}" class="${a.icono===k?'on':''}">${ic(k)}</button>`).join('')}</div>`).join('')}</div>`:''}
     </div>
 
-    ${tipo==='tracker'?`<div class="f"><span>Avances (paradas del tracker)</span>
+`:''}
+    ${dest==='mine'&&tipo==='tracker'?`<div class="f"><span>Avances (paradas del tracker)</span>
       ${draft.map((s,i)=>`<div class="stg"><button class="ckb ${s.completada?'ok':''}" data-ck="${i}">${s.completada?ic('check'):''}</button><input data-st="${i}" value="${esc(s.titulo)}" placeholder="Avance ${i+1}"><input type="date" data-sd="${i}" value="${s.fecha||''}"><button class="rm" data-rm="${i}">${ic('x')}</button></div>`).join('')}
       <button class="addst" data-addst>${ic('plus')} Agregar avance</button></div>`:''}
     <label class="f"><span>Notas</span><textarea id="fN" rows="2" placeholder="Opcional">${esc(a.notas)}</textarea></label>
@@ -1391,30 +1441,41 @@ function openForm(id,day){
     const s=$('sheet');
     s.querySelector('[data-close]').onclick=closeSheet;
     const grab=()=>{a.titulo=$('fT').value;a.notas=$('fN').value;
+      if(dest==='elia'){ev.place=$('ePl')?.value||'';if($('eT1')){ev.time=$('eT1').value;ev.endTime=$('eT2').value}}
       s.querySelectorAll('[data-st]').forEach(e=>draft[+e.dataset.st].titulo=e.value);s.querySelectorAll('[data-sd]').forEach(e=>draft[+e.dataset.sd].fecha=e.value)};
-    const repaint=()=>{grab();const y=s.scrollTop;paint();$('sheet').scrollTop=y};
+    const repaint=()=>{grab();const y=s.scrollTop;paint();$('sheet').scrollTop=y};repaintX=repaint;
+    s.querySelectorAll('[data-dest]').forEach(b=>b.onclick=()=>{grab();dest=b.dataset.dest;if(dest==='notion')cargarNST().then(()=>repaintX());repaint()});
+    s.querySelectorAll('[data-fnst]').forEach(b=>b.onclick=()=>{grab();nst=b.dataset.fnst;repaint()});
+    s.querySelectorAll('[data-etype]').forEach(b=>b.onclick=()=>{grab();ev.type=b.dataset.etype;repaint()});
+    s.querySelectorAll('[data-erep]').forEach(b=>b.onclick=()=>{grab();ev.repeat=b.dataset.erep;repaint()});
+    s.querySelectorAll('[data-erem]').forEach(b=>b.onclick=()=>{grab();const k=b.dataset.erem;ev.remind=ev.remind.includes(k)?ev.remind.filter(x=>x!==k):ev.remind.concat(k);repaint()});
+    if($('eAll'))$('eAll').onchange=()=>{grab();ev.allDay=$('eAll').checked;repaint()};
     const live=()=>{ // detección en vivo sin repintar
       a.titulo=$('fT').value;a.notas=$('fN').value;
       const cat=catNow(),ac=detectCat(autoText(a));
       $('fwrap').style.setProperty('--c',CATS[cat].c);
-      $('fIco').innerHTML=ic(icoNow());
+      if($('fIco'))$('fIco').innerHTML=ic(icoNow());
       $('fDet').innerHTML=a.titulo.trim()?`<i class="dt"></i>${CATS[cat].n} ${ic(icoNow())} <span>${CATS[a.categoria]?'(elegida)':'(automático)'}</span>`:'';
-      const ab=s.querySelector('[data-cat=""]');ab.style.setProperty('--c',CATS[ac].c);ab.innerHTML=ic('sparkle')+' Auto · '+CATS[ac].n;
+      const ab=s.querySelector('[data-cat=""]');if(ab){ab.style.setProperty('--c',CATS[ac].c);ab.innerHTML=ic('sparkle')+' Auto · '+CATS[ac].n}
     };
     $('fT').oninput=live;$('fN').oninput=live;live();
     s.querySelectorAll('[data-tipo]').forEach(b=>b.onclick=()=>{grab();tipo=b.dataset.tipo;if(tipo==='tracker'&&!draft.length)draft=[{titulo:'',fecha:pk.s,completada:false},{titulo:'',fecha:pk.e,completada:false}];repaint()});
     s.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{grab();a.categoria=b.dataset.cat;repaint()});
-    s.querySelector('[data-ipt]').onclick=()=>{grab();showIcons=!showIcons;repaint()};
+    if(s.querySelector('[data-ipt]'))s.querySelector('[data-ipt]').onclick=()=>{grab();showIcons=!showIcons;repaint()};
     s.querySelectorAll('[data-ico]').forEach(b=>b.onclick=()=>{grab();a.icono=b.dataset.ico;repaint()});
     s.querySelectorAll('[data-ck]').forEach(b=>b.onclick=()=>{grab();const d=draft[+b.dataset.ck];d.completada=!d.completada;d.completadaEn=d.completada?TODAY:'';repaint()});
     s.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{grab();draft.splice(+b.dataset.rm,1);repaint()});
     const ad=s.querySelector('[data-addst]');if(ad)ad.onclick=()=>{grab();draft.push({titulo:'',fecha:pk.e,completada:false});repaint();const ins=$('sheet').querySelectorAll('[data-st]');ins[ins.length-1]?.focus()};
-    wheel($('fW'),STATES.indexOf(a.estado),i=>{a.estado=STATES[i]});
+    if($('fW'))wheel($('fW'),STATES.indexOf(a.estado),i=>{a.estado=STATES[i]});
     miniCal($('mc'),pk);
     s.querySelector('[data-save]').onclick=()=>{
       grab();
       if(!a.titulo.trim()){toast('Ponle un título');$('fT').focus();return}
       a.inicio=pk.s;a.fin=pk.e;
+      if(dest==='notion'){const b=s.querySelector('[data-save]');b.disabled=true;
+        fetch(FN+'notion-crear',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({titulo:a.titulo.trim(),inicio:a.inicio,fin:a.fin,status:nst,notas:a.notas})}).then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.error);closeSheet();toast('Creada en Notion ✓')}).catch(e=>{b.disabled=false;toast('No se pudo: '+e.message)});return}
+      if(dest==='elia'){const b=s.querySelector('[data-save]');b.disabled=true;
+        eliaCrearEvento({title:a.titulo.trim(),type:ev.type,date:a.inicio,endDate:a.fin,allDay:ev.allDay||!ev.time,time:ev.time,endTime:ev.endTime,repeat:ev.repeat,place:ev.place,note:a.notas,remind:ev.remind}).then(()=>{closeSheet();toast('Agregado a Nuestros Planes ✓')}).catch(e=>{b.disabled=false;toast('No se pudo: '+e.message)});return}
       const st=tipo==='tracker'?draft.filter(x=>x.titulo.trim()):[];
       const obj={...a,id:a.id||'A'+Date.now().toString(36).toUpperCase(),tipo,titulo:a.titulo.trim()};
       if(tipo==='tracker'&&st.length)obj.estado=autoEstado(st);
@@ -1571,11 +1632,15 @@ $('btnRefresh').innerHTML=ic('refresh');
 $('btnCfg').innerHTML=ic('gear');
 $('btnCfg').onclick=openSettings;
 const FN='https://tracking-dbos.diegoletobanuelos.workers.dev/';
+let NST=[];try{NST=JSON.parse(localStorage.getItem('tracker-nst')||'[]')}catch(e){}
+const NST_COL={default:'#9b9a97',gray:'#9b9a97',brown:'#a0745b',orange:'#e0802f',yellow:'#d6a72b',green:'#4c9a6a',blue:'#3b82f6',purple:'#8b5cf6',pink:'#d4537e',red:'#e24b4a'};
+async function cargarNST(){try{const j=await(await fetch(FN+'notion-estados')).json();if(j.ok&&j.opciones){NST=j.opciones;localStorage.setItem('tracker-nst',JSON.stringify(NST))}}catch(e){}return NST}
+const nstChips=(cur,attr)=>NST.map(o=>`<button class="chip ${o.name===cur?'on':''}" ${attr}="${esc(o.name)}" style="--c:${NST_COL[o.color]||'#9b9a97'}"><i class="dt"></i>${esc(o.name)}</button>`).join('');
 $('btnRefresh').onclick=async()=>{
-  const b=$('btnRefresh');b.disabled=true;b.style.opacity=.5;b.classList.add('spin');
+  const b=$('btnRefresh');b.disabled=true;b.style.opacity=.5;b.classList.add('girando');
   try{const r=await fetch(FN+'notion-ahora',{method:'POST'});const j=await r.json();if(!j.ok)throw new Error(j.error||r.status);toast(j.cambiadas?`Notion: ${j.cambiadas} cambio${j.cambiadas>1?'s':''}`:'Notion al día ✓')}
   catch(e){toast('No se pudo actualizar: '+e.message)}
-  b.disabled=false;b.style.opacity=1;b.classList.remove('spin')};
+  b.disabled=false;b.style.opacity=1;b.classList.remove('girando')};
 setSync('busy');
 render();
 COL.where('fin','>=',Y(addD(new Date(),-120))).onSnapshot({includeMetadataChanges:true},snap=>{
