@@ -793,6 +793,8 @@ const code=a=>(a.fuente==='notion'?'NOTION-':a.fuente==='elia'?'ELIA-':'ACT-')+S
 const ordKey=a=>a.orden===''||a.orden==null?1e6:Number(a.orden);
 /* Orden manual (arrastrar en el panel del día) → luego por fecha */
 const byOrder=(a,b)=>(status(a)==='Completada')-(status(b)==='Completada')||ordKey(a)-ordKey(b)||a.inicio.localeCompare(b.inicio)||dd(b.inicio,b.fin)-dd(a.inicio,a.fin)||a.titulo.localeCompare(b.titulo);
+/* Calendario mensual: las completadas se quedan en su lugar (tachadas), sin bajar al fondo de la celda */
+const byOrderCal=(a,b)=>ordKey(a)-ordKey(b)||a.inicio.localeCompare(b.inicio)||dd(b.inicio,b.fin)-dd(a.inicio,a.fin)||a.titulo.localeCompare(b.titulo);
 function autoEstado(st){const d=st.filter(s=>s.completada).length;return st.length&&d===st.length?'Completada':d>0?'En curso':'Pendiente'}
 
 /* Guardar */
@@ -1076,7 +1078,7 @@ function calView(){
   for(let ws=start;ws<=end;ws=addD(ws,7)){
     const wsS=Y(ws),weS=Y(addD(ws,6));
     const ev=ACTS.filter(a=>a.inicio&&a.inicio<=weS&&a.fin>=wsS)
-      .sort(byOrder);
+      .sort(byOrderCal);
     const lanes=[],segs=[],MAXL=S.allt?999:S.wrap?10:(isDesk()?5:LAYOUT.maxl),hidden=Array(7).fill(0);
     ev.forEach(a=>{
       const c0=Math.max(0,dd(wsS,a.inicio)),c1=Math.min(6,dd(wsS,a.fin));
