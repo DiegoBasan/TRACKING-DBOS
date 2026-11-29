@@ -334,6 +334,55 @@ async function webhook(env, body) {
   if (w) await db.commit([w]);
 }
 
+// ---------- Atajos de iPhone: agregar sin abrir la app ----------
+const ELIA_KEY = 'AIzaSyC2j-keohRRLs8dnQk6hQXGT9eItJXmzik', ELIA_PROJECT = 'personal-75acf';
+async function atajosRegistrar(env, b) {
+  let cfg = JSON.parse((await env.KV.get('atajos')) || '{}');
+  if (cfg.clave && b.clave !== cfg.clave) return { ok: false, error: 'Ya hay una clave; manda la actual para cambiar datos' };
+  if (!cfg.clave) cfg.clave = [...crypto.getRandomValues(new Uint8Array(9))].map(x => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');
+  if (b.eliaRefresh && b.eliaCid) cfg.elia = { refresh: b.eliaRefresh, uid: b.eliaUid, cid: b.eliaCid };
+  await env.KV.put('atajos', JSON.stringify(cfg));
+  return { ok: true, clave: cfg.clave, elia: !!cfg.elia };
+}
+const DIAS_ES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+function fechaDe(f) {
+  const HOY = hoy(); if (!f) return HOY;
+  const t = String(f).trim().toLowerCase();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
+  if (t === 'hoy') return HOY; if (t === 'mañana' || t === 'manana') return addDays(HOY, 1); if (t.startsWith('pasado')) return addDays(HOY, 2);
+  const di = DIAS_ES.findIndex(d => t.includes(d) || t.includes(d.normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
+  if (di >= 0) { const cur = dowOf(HOY); return addDays(HOY, ((di - cur + 7) % 7) || 7) }
+  const d = new Date(f); return isNaN(d) ? HOY : dayOf(d);
+}
+async function agregar(env, u, req) {
+  const txt = (m, s = 200) => new Response(m, { status: s, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...CORS } });
+  const cfg = JSON.parse((await env.KV.get('atajos')) || '{}');
+  let b = {}; try { b = req.method === 'POST' ? await req.json() : {} } catch (e) { }
+  const q = k => b[k] ?? u.searchParams.get(k);
+  if (!cfg.clave || q('k') !== cfg.clave) return txt('Clave incorrecta', 403);
+  const texto = String(q('texto') || '').trim(); if (!texto) return txt('Falta el texto', 400);
+  const para = String(q('para') || 'personal').toLowerCase(), fecha = fechaDe(q('fecha'));
+  if (para.startsWith('trab') || para.startsWith('notion')) {
+    const pg = await notion(env, 'pages', 'POST', { parent: { database_id: DB_ID }, properties: { Tarea: { title: [{ text: { content: texto.slice(0, 1900) } }] }, [STATUS_PROP]: { status: { name: STATUS_HOY } }, Fecha: { date: { start: fecha } } } });
+    const w = mapPagina(pg, null, await grupos(env)); if (w) await new DB(env).commit([w]);
+    return txt(`✓ Trabajo (Notion) · ${corto(fecha)}`);
+  }
+  if (para.startsWith('elia') || para.startsWith('plan')) {
+    if (!cfg.elia) return txt('Falta conectar Elia: en la app, Ajustes → Atajos → Activar', 400);
+    const t = await (await fetch(`https://securetoken.googleapis.com/v1/token?key=${ELIA_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(cfg.elia.refresh)}` })).json();
+    if (!t.id_token) return txt('No pude entrar a Nuestros Planes; vuelve a activar Atajos en la app', 400);
+    if (t.refresh_token && t.refresh_token !== cfg.elia.refresh) { cfg.elia.refresh = t.refresh_token; await env.KV.put('atajos', JSON.stringify(cfg)) }
+    const now = Date.now();
+    const doc = { title: texto, type: 'plan', date: fecha, endDate: null, allDay: true, time: '', endTime: '', repeat: 'no', planId: null, place: '', note: '', remind: ['7d', '1d', '0d', '1h'], createdBy: cfg.elia.uid, createdAt: now, updatedAt: now };
+    const r = await fetch(`https://firestore.googleapis.com/v1/projects/${ELIA_PROJECT}/databases/(default)/documents/planes/${cfg.elia.cid}/eventos`, { method: 'POST', headers: { Authorization: 'Bearer ' + t.id_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: encF(doc) }) });
+    if (!r.ok) return txt('Nuestros Planes no lo aceptó (' + r.status + ')', 500);
+    return txt(`✓ Elia · ${corto(fecha)}`);
+  }
+  const id = 'A' + Date.now().toString(36).toUpperCase();
+  await new DB(env).commit([{ set: `${ROOT}/actividades/${id}`, data: { id, titulo: texto, inicio: fecha, fin: fecha, estado: 'Pendiente', tipo: 'simple', notas: '', categoria: '', icono: '', orden: '', fuente: 'atajo', etapas: [] }, stamp: true }]);
+  return txt(`✓ Personal · ${corto(fecha)}`);
+}
+
 // ---------- Entradas ----------
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json', ...CORS } });
@@ -373,6 +422,8 @@ export default {
         const w = mapPagina(pg, prev ? { ...prev, notionStatus: '' } : null, G); if (w) await db.commit([w]);
         return json({ ok: true });
       }
+      if (u.pathname === '/atajos-registrar' && req.method === 'POST') return json(await atajosRegistrar(env, await req.json().catch(() => ({}))));
+      if (u.pathname === '/agregar') return await agregar(env, u, req);
       if (u.pathname === '/estado') { const db = new DB(env); const av = await db.query({ col: 'avisos', fields: ['tipo', 'sendAt', 'titulo'] }); return json({ ok: true, avisos: av.length, proximos: av.sort((a, b) => a.sendAt - b.sendAt).slice(0, 8).map(a => ({ tipo: a.tipo, titulo: a.titulo, cuando: a.sendAt })) }) }
       return new Response('TRACKING-DBOS worker ✓');
     } catch (e) { console.error(e); return json({ ok: false, error: e.message }, 500) }

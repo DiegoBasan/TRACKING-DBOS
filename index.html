@@ -1599,6 +1599,7 @@ function openSettings(){
       <button class="big ${on?'ghost':''}" style="margin-top:0" data-push>${ic('bell')} ${on?'Volver a registrar este dispositivo':'Activar notificaciones'}</button>
       ${on?`<button class="big ghost" style="margin-top:0" data-test>${ic('check')} Probar notificación</button>`:''}`:''}
     <div id="eliaBox"></div>
+    <div class="dcard" style="margin-bottom:12px"><div class="h">${ic('sparkle')} Atajos de iPhone</div><div class="in" style="padding:10px 14px" id="atBox"></div></div>
     <div class="dcard"><div class="h">${ic('db')} Base de datos</div><div class="in" style="padding:4px 14px">
       <div class="kv"><span>Firebase</span><b>diagram-diapp</b></div>
       <div class="kv"><span>Colección</span><b>tracking-dbos</b></div>
@@ -1623,6 +1624,7 @@ function openSettings(){
   const pE=$('pE');if(pE)pE.onchange=()=>setPref('recordatorios',pE.checked);
   const pRu=$('pRu');if(pRu)pRu.onchange=()=>setPref('rutinas',pRu.checked);
   if(typeof eliaSettings==='function')eliaSettings($('eliaBox'));
+  atajosBox();
 }
 
 /* =========================================================
@@ -1640,6 +1642,13 @@ function linkRapido(){const h=location.hash.toLowerCase();if(!h.startsWith('#nue
   const go=()=>{openForm(null,TODAY,d);setTimeout(()=>$('fT')?.focus(),300)};
   if(d==='elia'&&typeof eliaListo==='function'&&!eliaListo()){let n=0;const t=setInterval(()=>{if(eliaListo()||++n>16){clearInterval(t);go()}},250)}else setTimeout(go,400)}
 addEventListener('hashchange',linkRapido);addEventListener('load',linkRapido);
+function atajosBox(){const b=$('atBox');if(!b)return;let k='';try{k=localStorage.getItem('tracker-atajo')||''}catch(e){}
+  b.innerHTML=`<p class="note" style="margin:0 0 8px">Agrega tareas desde un atajo sin abrir la app (Personal, Trabajo o Elia).${k?` Tu clave: <b style="user-select:all;-webkit-user-select:all">${esc(k)}</b>`:''}</p>
+  <button class="big ${k?'ghost':''}" style="margin:0" data-atajo>${ic('sparkle')} ${k?'Actualizar conexión (Elia)':'Activar atajos'}</button>`;
+  b.querySelector('[data-atajo]').onclick=async()=>{try{
+    const body={clave:k||undefined};if(typeof E!=='undefined'&&E.user&&E.cid)Object.assign(body,{eliaRefresh:E.user.refreshToken,eliaUid:E.user.uid,eliaCid:E.cid});
+    const j=await(await fetch(FN+'atajos-registrar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
+    if(!j.ok)throw new Error(j.error);localStorage.setItem('tracker-atajo',j.clave);atajosBox();toast(j.elia?'Atajos listos (con Elia) ✓':'Atajos listos ✓ (conecta Elia para usarla)')}catch(e){toast('No se pudo: '+e.message)}}}
 let NST=[];try{NST=JSON.parse(localStorage.getItem('tracker-nst')||'[]')}catch(e){}
 const NST_COL={default:'#9b9a97',gray:'#9b9a97',brown:'#a0745b',orange:'#e0802f',yellow:'#d6a72b',green:'#4c9a6a',blue:'#3b82f6',purple:'#8b5cf6',pink:'#d4537e',red:'#e24b4a'};
 async function cargarNST(){try{const j=await(await fetch(FN+'notion-estados')).json();if(j.ok&&j.opciones){NST=j.opciones;localStorage.setItem('tracker-nst',JSON.stringify(NST))}}catch(e){}return NST}
