@@ -336,6 +336,24 @@ async function webhook(env, body) {
 
 // ---------- Atajos de iPhone: agregar sin abrir la app ----------
 const ELIA_KEY = 'AIzaSyC2j-keohRRLs8dnQk6hQXGT9eItJXmzik', ELIA_PROJECT = 'personal-75acf';
+// Clave principal (Diego) o perfil solo-Elia (para compartir el atajo)
+async function cfgDe(env, clave) {
+  const main = JSON.parse((await env.KV.get('atajos')) || '{}');
+  if (clave && main.clave === clave) return main;
+  if (!clave) return null;
+  const p = await env.KV.get('perfil:' + clave); if (!p) return null;
+  const c = JSON.parse(p); c.clave = clave; c.soloElia = true;
+  c._save = () => env.KV.put('perfil:' + clave, JSON.stringify({ elia: c.elia }));
+  return c;
+}
+async function perfilElia(env, b) {
+  if (!b.eliaRefresh || !b.eliaCid || !b.eliaUid) return { ok: false, error: 'Faltan datos' };
+  const cfg = { elia: { refresh: b.eliaRefresh, uid: b.eliaUid, cid: b.eliaCid } };
+  await eliaSesion(env, cfg);   // valida que la cuenta sí entra
+  const clave = [...crypto.getRandomValues(new Uint8Array(9))].map(x => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');
+  await env.KV.put('perfil:' + clave, JSON.stringify(cfg));
+  return { ok: true, clave };
+}
 async function atajosRegistrar(env, b) {
   let cfg = JSON.parse((await env.KV.get('atajos')) || '{}');
   if (cfg.clave && b.clave !== cfg.clave) return { ok: false, error: 'Ya hay una clave; manda la actual para cambiar datos' };
@@ -363,16 +381,16 @@ async function eliaSesion(env, cfg) {
   if (!cfg.elia) throw new Error('Falta conectar Elia: en la app, Ajustes → Atajos de iPhone → Actualizar conexión');
   const t = await (await fetch(`https://securetoken.googleapis.com/v1/token?key=${ELIA_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(cfg.elia.refresh)}` })).json();
   if (!t.id_token) throw new Error('No pude entrar a Nuestros Planes; vuelve a conectar en la app');
-  if (t.refresh_token && t.refresh_token !== cfg.elia.refresh) { cfg.elia.refresh = t.refresh_token; await env.KV.put('atajos', JSON.stringify(cfg)) }
+  if (t.refresh_token && t.refresh_token !== cfg.elia.refresh) { cfg.elia.refresh = t.refresh_token; if (cfg._save) await cfg._save(); else if (cfg.clave) await env.KV.put('atajos', JSON.stringify(cfg)) }
   const base = `https://firestore.googleapis.com/v1/projects/${ELIA_PROJECT}/databases/(default)/documents/planes/${cfg.elia.cid}`;
   const H = { Authorization: 'Bearer ' + t.id_token, 'Content-Type': 'application/json' };
   return { base, H, uid: cfg.elia.uid, async pareja() { const r = await fetch(base, { headers: H }); const j = await r.json(); return decF(j.fields || {}) }, async crear(col, doc) { const r = await fetch(`${base}/${col}`, { method: 'POST', headers: H, body: JSON.stringify({ fields: encF(doc) }) }); if (!r.ok) throw new Error('Nuestros Planes no lo aceptó (' + r.status + ')') } };
 }
 const propios = p => (Array.isArray(p.tipos) ? p.tipos : []).filter(t => t && t.k && t.l).map(t => [String(t.l), t.k]);
 async function opciones(env, u) {
-  const cfg = JSON.parse((await env.KV.get('atajos')) || '{}');
-  if (!cfg.clave || u.searchParams.get('k') !== cfg.clave) return json(['Clave incorrecta'], 403);
-  const para = norm(u.searchParams.get('para'));
+  const cfg = await cfgDe(env, u.searchParams.get('k'));
+  if (!cfg) return json(['Clave incorrecta'], 403);
+  let para = norm(u.searchParams.get('para')); if (cfg.soloElia && !para.startsWith('idea')) para = 'elia';
   try {
     if (para.startsWith('trab') || para.startsWith('notion')) { await grupos(env); return json(OPCIONES.filter(o => o.grupo.includes('to-do') || o.grupo.includes('progress')).map(o => o.name)) }
     if (para.startsWith('elia')) { const s = await eliaSesion(env, cfg); return json(E_TYPES.concat(propios(await s.pareja())).map(x => x[0])) }
@@ -383,10 +401,10 @@ async function opciones(env, u) {
 }
 async function idea(env, u, req) {
   const txt = (m, s = 200) => new Response(m, { status: s, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...CORS } });
-  const cfg = JSON.parse((await env.KV.get('atajos')) || '{}');
   let b = {}; try { b = req.method === 'POST' ? await req.json() : {} } catch (e) { }
   const q = k => b[k] ?? u.searchParams.get(k);
-  if (!cfg.clave || q('k') !== cfg.clave) return txt('Clave incorrecta', 403);
+  const cfg = await cfgDe(env, q('k'));
+  if (!cfg) return txt('Clave incorrecta', 403);
   const titulo = String(q('titulo') || q('texto') || '').trim(); if (!titulo) return txt('Falta la idea', 400);
   try {
     const s = await eliaSesion(env, cfg), p = await s.pareja();
@@ -400,12 +418,12 @@ async function idea(env, u, req) {
 }
 async function agregar(env, u, req) {
   const txt = (m, s = 200) => new Response(m, { status: s, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...CORS } });
-  const cfg = JSON.parse((await env.KV.get('atajos')) || '{}');
   let b = {}; try { b = req.method === 'POST' ? await req.json() : {} } catch (e) { }
   const q = k => b[k] ?? u.searchParams.get(k);
-  if (!cfg.clave || q('k') !== cfg.clave) return txt('Clave incorrecta', 403);
+  const cfg = await cfgDe(env, q('k'));
+  if (!cfg) return txt('Clave incorrecta', 403);
   const texto = String(q('texto') || '').trim(); if (!texto) return txt('Falta el texto', 400);
-  const para = String(q('para') || 'personal').toLowerCase(), fecha = fechaDe(q('fecha'));
+  const para = cfg.soloElia ? 'elia' : String(q('para') || 'personal').toLowerCase(), fecha = fechaDe(q('fecha'));
   if (para.startsWith('trab') || para.startsWith('notion')) {
     await grupos(env); const st = (OPCIONES.find(o => norm(o.name) === norm(q('tipo'))) || {}).name || STATUS_HOY;
     const pg = await notion(env, 'pages', 'POST', { parent: { database_id: DB_ID }, properties: { Tarea: { title: [{ text: { content: texto.slice(0, 1900) } }] }, [STATUS_PROP]: { status: { name: st } }, Fecha: { date: { start: fecha } } } });
@@ -468,6 +486,7 @@ export default {
         const w = mapPagina(pg, prev ? { ...prev, notionStatus: '' } : null, G); if (w) await db.commit([w]);
         return json({ ok: true });
       }
+      if (u.pathname === '/atajos-perfil' && req.method === 'POST') { try { return json(await perfilElia(env, await req.json())) } catch (e) { return json({ ok: false, error: e.message }) } }
       if (u.pathname === '/atajos-registrar' && req.method === 'POST') return json(await atajosRegistrar(env, await req.json().catch(() => ({}))));
       if (u.pathname === '/agregar') return await agregar(env, u, req);
       if (u.pathname === '/opciones') return await opciones(env, u);

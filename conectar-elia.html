@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atajo · Nuestros Planes</title>
+<style>
+body{font-family:-apple-system,system-ui,sans-serif;background:#f4f1ec;color:#2b2622;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
+.c{background:#fff;border-radius:24px;padding:28px;max-width:380px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.06);text-align:center}
+h1{font-size:22px;margin:0 0 8px}p{color:#6b625a;line-height:1.5;margin:0 0 18px}
+button{font:inherit;font-weight:700;border:0;border-radius:14px;padding:14px 18px;width:100%;background:#2b2622;color:#fff;cursor:pointer}
+.k{font:700 28px ui-monospace,monospace;letter-spacing:.08em;background:#f4f1ec;border-radius:14px;padding:16px;margin:8px 0 14px;user-select:all;-webkit-user-select:all}
+.err{color:#b3261e}
+</style></head><body><div class="c" id="c">
+<h1>Atajo de Nuestros Planes</h1>
+<p>Entra con tu cuenta de Google de Nuestros Planes para obtener tu clave del atajo.</p>
+<button id="b">Entrar con Google</button><p id="m" style="margin-top:14px"></p></div>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+const app = firebase.initializeApp({ apiKey: 'AIzaSyC2j-keohRRLs8dnQk6hQXGT9eItJXmzik', authDomain: 'personal-75acf.firebaseapp.com', projectId: 'personal-75acf', appId: '1:12344295289:web:5b54150483457bb94439a8' });
+const auth = app.auth(), db = app.firestore(), m = document.getElementById('m');
+const prov = new firebase.auth.GoogleAuthProvider(); prov.setCustomParameters({ prompt: 'select_account' });
+document.getElementById('b').onclick = () => auth.signInWithPopup(prov).catch(e => e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment' ? auth.signInWithRedirect(prov) : (m.innerHTML = `<span class="err">${e.message}</span>`));
+auth.getRedirectResult().catch(() => { });
+auth.onAuthStateChanged(async u => {
+  if (!u) return;
+  m.textContent = 'Conectando…';
+  try {
+    const q = await db.collection('planes').where('members', 'array-contains', u.uid).limit(1).get();
+    if (q.empty) throw new Error(`La cuenta ${u.email} no está en Nuestros Planes.`);
+    const r = await (await fetch('https://tracking-dbos.diegoletobanuelos.workers.dev/atajos-perfil', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eliaRefresh: u.refreshToken, eliaUid: u.uid, eliaCid: q.docs[0].id }) })).json();
+    if (!r.ok) throw new Error(r.error);
+    document.getElementById('c').innerHTML = `<h1>¡Listo!</h1><p>Tu clave del atajo (cópiala y pégala cuando el atajo te la pida):</p><div class="k">${r.clave}</div><p>Guárdala: con ella el atajo agrega planes e ideas en tu nombre.</p>`;
+  } catch (e) { m.innerHTML = `<span class="err">${e.message}</span>` }
+});
+</script></body></html>
