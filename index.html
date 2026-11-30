@@ -1421,6 +1421,7 @@ function openDetail(id){
     <div class="hero"><div class="ico ${stCls(s)}">${ic(iconOf(a))}</div><div class="t"><div class="lbl">${code(a)} · ${cat.n}</div><b>${esc(a.titulo)}</b></div>${pill(a)}</div>
     ${t?stepper(a):''}
     ${big}
+    ${srcOf(a)==='mine'?`<div class="tg"><div>Alarma<small>La tarea se pone en rojo</small></div><label class="sw"><input type="checkbox" id="dAl" ${a.alarma==='1'?'checked':''}><i></i></label></div>`:''}
     <div class="dcard"><div class="h">${ic('info')} Detalles de la actividad</div><div class="in">
       <div class="kv"><span>Categoría</span><b><i class="dt"></i>${cat.n}</b></div>
       <div class="kv"><span>Fechas</span><b>${a.inicio===a.fin?shY(a.inicio):sh(a.inicio)+' – '+shY(a.fin)}</b></div>
@@ -1448,6 +1449,7 @@ function openDetail(id){
   const ub=sh_.querySelector('[data-undo]');if(ub)ub.onclick=()=>setStage(p.n-1,false);
   sh_.querySelectorAll('[data-stage]').forEach(e=>e.onclick=()=>{const i=+e.dataset.stage;setStage(i,!p.st[i].completada)});
   const tg=sh_.querySelector('[data-toggle]');if(tg)tg.onclick=()=>setState(a,s==='Completada'?'Pendiente':s==='Pendiente'?'En curso':'Completada',id);
+  const dAl=sh_.querySelector('#dAl');if(dAl)dAl.onchange=()=>saveAct({...a,alarma:dAl.checked?'1':''},stOf(a.id),id,true);
   const del=sh_.querySelector('[data-del]');
   del.onclick=()=>{
     if(!del.classList.contains('arm')){del.classList.add('arm');del.innerHTML=ic('trash')+' ¿Seguro? Toca otra vez';setTimeout(()=>{if(del.isConnected){del.classList.remove('arm');del.innerHTML=ic('trash')+' Eliminar'}},3000);return}
