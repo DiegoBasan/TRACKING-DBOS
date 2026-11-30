@@ -588,7 +588,7 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.5.0</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.6.0</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnSearch" aria-label="Buscar tareas" title="Buscar tareas"></button>
     <button class="rnd glass" id="btnRefresh" aria-label="Actualizar"></button>
@@ -1092,6 +1092,7 @@ function render(){
   document.body.classList.toggle('is-cal',S.view==='cal');
   $('view').innerHTML=S.view==='cal'?calView():S.view==='rut'?(typeof routinesView==='function'?routinesView():''):`<div class="listwrap">${listView()}</div>`;
   bindView();
+  if(S.jump&&S.cmode==='full'){S.jump=false;setTimeout(()=>document.querySelector('.day.tod')?.scrollIntoView({block:'center'}),0)}
   if(S.view==='rut'&&typeof bindRoutines==='function')bindRoutines();
   const ni=$('nIn');if(ni&&nv){ni.value=nv}if(ni&&nf)ni.focus();
 }
@@ -1132,9 +1133,12 @@ function stepper(a,inter){
 function calView(){
   if(S.cmode==='sem')return weekView();
   if(S.cmode==='foco')return focoView();
-  const m=S.month,first=new Date(m.getFullYear(),m.getMonth(),1),lastD=new Date(m.getFullYear(),m.getMonth()+1,0);
+  /* Full: desde 5 meses antes hasta 3 meses después del mes actual, todo seguido para desplazarse */
+  const full=S.cmode==='full',T0=P(TODAY);
+  const m=full?new Date(T0.getFullYear(),T0.getMonth(),1):S.month;
+  const first=new Date(m.getFullYear(),m.getMonth()+(full?-5:0),1),lastD=new Date(m.getFullYear(),m.getMonth()+(full?4:1),0);
   const start=addD(first,-first.getDay());
-  const end=addD(lastD,6-lastD.getDay()+21);   // el mes + 3 semanas más, para ver el cierre sin cambiar de mes
+  const end=addD(lastD,6-lastD.getDay()+(full?0:21));   // mes + 3 semanas (o, en Full, todo el rango)
   let weeks='';
   for(let ws=start;ws<=end;ws=addD(ws,7)){
     const wsS=Y(ws),weS=Y(addD(ws,6));
@@ -1151,7 +1155,7 @@ function calView(){
     let h=`<div class="week" style="grid-template-rows:var(--numH) repeat(${rows},${S.wrap?'minmax(max(var(--laneH),calc(var(--barFS,10.5px) * 1.3 + 1px)),auto)':'max(var(--laneH),calc(var(--barFS,10.5px) * 1.3 + 1px))'}) 5px">`;
     for(let i=0;i<7;i++){
       const d=addD(ws,i),ds=Y(d);
-      h+=`<button class="day ${d.getMonth()!==m.getMonth()?'out':''} ${ds===TODAY?'tod':''} ${ds===S.sel?'sel':''}" style="grid-column:${i+1}" data-day="${ds}"><span class="n">${d.getDate()}</span></button>`;
+      h+=`<button class="day ${!full&&d.getMonth()!==m.getMonth()?'out':''} ${ds===TODAY?'tod':''} ${ds===S.sel?'sel':''}" style="grid-column:${i+1}" data-day="${ds}"><span class="n">${d.getDate()}</span></button>`;
     }
     segs.forEach(({a,c0,c1,l,cl,cr})=>{
       const span=c1-c0+1;
@@ -1161,14 +1165,14 @@ function calView(){
     weeks+=h+'</div>';
   }
   return`<div class="calwrap"><div class="card">
-    <div class="mhead"><b>${MES[m.getMonth()]} ${m.getFullYear()}</b>
-      <div class="nav"><button class="today" data-today>Hoy</button><button data-mv="-1">${ic('left')}</button><button data-mv="1">${ic('right')}</button></div></div>
+    <div class="mhead"><b>${full?`${MES[first.getMonth()]} ${first.getFullYear()} – ${MES[lastD.getMonth()]} ${lastD.getFullYear()}`:`${MES[m.getMonth()]} ${m.getFullYear()}`}</b>
+      <div class="nav"><button class="today" data-today>Hoy</button>${full?'':`<button data-mv="-1">${ic('left')}</button><button data-mv="1">${ic('right')}</button>`}</div></div>
     <div class="cal wrap"><div class="dow"><span>D</span><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span></div>${weeks}</div>
   </div><div class="side">${dayPanel()}${notesCard()}</div></div>`;
 }
 function calTools(){
   return`<div class="mtools">
-    <div class="mseg"><button data-cm="mes" class="${S.cmode==='mes'?'on':''}">Mes</button><button data-cm="sem" class="${S.cmode==='sem'?'on':''}">Semana</button><button data-cm="foco" class="${S.cmode==='foco'?'on':''}">3 días</button></div>
+    <div class="mseg"><button data-cm="mes" class="${S.cmode==='mes'?'on':''}">Mes</button><button data-cm="sem" class="${S.cmode==='sem'?'on':''}">Semana</button><button data-cm="foco" class="${S.cmode==='foco'?'on':''}">3 días</button><button data-cm="full" class="${S.cmode==='full'?'on':''}">Full</button></div>
     <div class="mseg"><button data-nm="hoy" class="${S.nmode!=='all'?'on':''}"><span class="nbadge sm">N</span> HOY</button><button data-nm="all" class="${S.nmode==='all'?'on':''}">Todo</button></div>
     <button class="mchip tbtn" data-tools title="Más opciones">${ic('dots')}</button>
   </div>
@@ -1274,9 +1278,9 @@ function bindView(){
   v.querySelectorAll('[data-lp]').forEach(bindLP);
   v.querySelectorAll('[data-day]').forEach(e=>e.onclick=()=>{S.sel=e.dataset.day;const d=P(S.sel);if(d.getMonth()!==S.month.getMonth())S.month=new Date(d.getFullYear(),d.getMonth(),1);render()});
   v.querySelectorAll('[data-mv]').forEach(e=>e.onclick=()=>{S.month=new Date(S.month.getFullYear(),S.month.getMonth()+Number(e.dataset.mv),1);render()});
-  const t=v.querySelector('[data-today]');if(t)t.onclick=()=>{S.sel=TODAY;const d=P(TODAY);S.month=new Date(d.getFullYear(),d.getMonth(),1);render()};
+  const t=v.querySelector('[data-today]');if(t)t.onclick=()=>{S.sel=TODAY;const d=P(TODAY);S.month=new Date(d.getFullYear(),d.getMonth(),1);S.jump=true;render()};
   v.querySelectorAll('[data-wv]').forEach(e=>e.onclick=()=>{S.sel=Y(addD(P(S.sel),+e.dataset.wv));const d=P(S.sel);S.month=new Date(d.getFullYear(),d.getMonth(),1);render()});
-  qa('[data-cm]').forEach(e=>e.onclick=()=>{S.cmode=e.dataset.cm;try{localStorage.setItem('tracker-cmode',S.cmode)}catch(er){}render()});
+  qa('[data-cm]').forEach(e=>e.onclick=()=>{S.cmode=e.dataset.cm;if(S.cmode==='full')S.jump=true;try{localStorage.setItem('tracker-cmode',S.cmode)}catch(er){}render()});
 
   qa('[data-colm]').forEach(e=>e.onclick=()=>{COLMODE=e.dataset.colm;try{localStorage.setItem('tracker-colm',COLMODE)}catch(er){}render()});
   qa('[data-tools]').forEach(e=>e.onclick=()=>document.querySelector('header').classList.toggle('tools-open'));
