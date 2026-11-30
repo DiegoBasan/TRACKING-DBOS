@@ -177,9 +177,6 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
 .cv{background:color-mix(in srgb,var(--c) 26%,var(--card));color:color-mix(in srgb,var(--c) 70%,var(--ink))}
 .bar.hl{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 7px rgba(255,255,255,.18);z-index:3;animation:hlp 1.2s ease-in-out 3}
 @keyframes hlp{50%{box-shadow:0 0 0 12px rgba(255,255,255,.05)}}
-.bar.pinned{display:flex;align-items:center}
-.bar.pinned .tx{min-width:0}
-.bar .pline{flex:1 1 auto;height:0;min-width:10px;border-top:2px dashed currentColor;opacity:.85;margin:0 2px 0 6px}
 .dragging,.resizing{opacity:.5}
 .dghost{position:fixed;z-index:90;pointer-events:none;transform:translate(-50%,-50%) scale(.97);box-shadow:0 4px 12px rgba(0,0,0,.14);opacity:.8;white-space:nowrap;overflow:hidden}
 .bar.edge{cursor:ew-resize!important}
@@ -595,7 +592,7 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.8.0</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.9.0</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnSearch" aria-label="Buscar tareas" title="Buscar tareas"></button>
     <button class="rnd glass" id="btnRefresh" aria-label="Actualizar"></button>
@@ -710,6 +707,7 @@ const ICONS={
   flag:'<path d="M5 22V4h12l-2 4 2 4H5"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   dots:'<circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/>',
+  pin:'<line x1="12" x2="12" y1="17" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/>',
   sidebar:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/>',
   excl:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/>',
   /* General */
@@ -1171,7 +1169,7 @@ function calView(){
     }
     segs.forEach(({a,c0,c1,l,cl,cr})=>{
       const span=c1-c0+1;
-      h+=`<div class="bar ${barCls(a)} ${cl?'cl':''} ${cr?'cr':''} ${S.hl===a.id?'hl':''} ${isPin(a)&&!cr?'pinned':''}" style="--c:${colorOf(a)};grid-column:${c0+1}/${c1+2};grid-row:${l+2}" data-lp="${esc(a.id)}">${S.wrap?'':span>=2?ic(iconOf(a),'wm'):''}<span class="tx">${S.wrap?ic(iconOf(a),'ii'):''}${esc(a.titulo)}</span>${isPin(a)&&!cr?'<i class="pline"></i>':''}</div>`;
+      h+=`<div class="bar ${barCls(a)} ${cl?'cl':''} ${cr?'cr':''} ${S.hl===a.id?'hl':''}" style="--c:${colorOf(a)};grid-column:${c0+1}/${c1+2};grid-row:${l+2}" data-lp="${esc(a.id)}">${S.wrap?'':span>=2?ic(iconOf(a),'wm'):''}<span class="tx">${S.wrap?ic(isPin(a)?'pin':iconOf(a),'ii'):''}${esc(a.titulo)}</span></div>`;
     });
     hidden.forEach((n,c)=>{if(n)h+=`<div class="more" data-allt style="grid-column:${c+1};grid-row:${used+2}">+${n}</div>`});
     weeks+=h+'</div>';
@@ -1497,7 +1495,7 @@ function openDetail(id){
     <div class="hero"><div class="ico ${stCls(s)}">${ic(iconOf(a))}</div><div class="t"><div class="lbl">${code(a)} · ${cat.n}</div><b>${esc(a.titulo)}</b></div>${pill(a)}</div>
     ${t?stepper(a):''}
     ${big}
-    <div class="tg"><div>Pin<small>Punto rojo al final de la barra</small></div><label class="sw"><input type="checkbox" id="dPin" ${isPin(a)?'checked':''}><i></i></label></div>
+    <div class="tg"><div>Pin<small>Cambia el icono de la tarea por un pin</small></div><label class="sw"><input type="checkbox" id="dPin" ${isPin(a)?'checked':''}><i></i></label></div>
     ${srcOf(a)==='mine'?`<div class="tg"><div>Alarma<small>La tarea se pone en rojo</small></div><label class="sw"><input type="checkbox" id="dAl" ${a.alarma==='1'?'checked':''}><i></i></label></div>`:''}
     <div class="dcard"><div class="h">${ic('info')} Detalles de la actividad</div><div class="in">
       <div class="kv"><span>Categoría</span><b><i class="dt"></i>${cat.n}</b></div>
