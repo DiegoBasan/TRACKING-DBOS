@@ -107,7 +107,7 @@ class DB {
 }
 
 // ---------- Tareas ----------
-const ACT_FIELDS = ['id', 'titulo', 'inicio', 'fin', 'estado', 'tipo', 'etapas', 'fuente', 'notionStatus', 'notionId', 'notionDone'];
+const ACT_FIELDS = ['id', 'titulo', 'inicio', 'fin', 'estado', 'tipo', 'etapas', 'fuente', 'notionStatus', 'notionId', 'notionDone', 'creado', 'avisadoNueva'];
 const etapas = a => a.etapas || [];
 function estado(a) { const e = etapas(a); if (a.tipo === 'tracker' && e.length) { const d = e.filter(x => x.completada).length; if (d === e.length) return 'Completada'; if (d > 0) return 'En curso' } return a.estado || 'Pendiente' }
 const finOf = a => a.fin || a.inicio;
@@ -220,15 +220,15 @@ async function avisarNueva(env, titulo, origen, fecha) {
 async function cadaMinuto(env) {
   const db = new DB(env);
   const desde = new Date(Date.now() - 3 * 60e3);
-  const [acts, ruts, devsCambio, due, nuevas] = await Promise.all([
+  const [acts, ruts, devsCambio, due] = await Promise.all([
     db.query({ col: 'actividades', where: [['actualizado', '>=', desde]], fields: ACT_FIELDS }),
     db.query({ col: 'rutinas', where: [['actualizado', '>=', desde]], fields: ['nombre'] }),
     db.query({ col: 'dispositivos', where: [['actualizado', '>=', desde]] }),
     db.query({ col: 'avisos', where: [['sendAt', '<=', new Date()]], limit: 20 }),
-    db.query({ col: 'actividades', where: [['creado', '>=', desde]], fields: ['titulo', 'inicio', 'fuente', 'avisadoNueva'] }),
   ]);
-  for (const a of nuevas) {
-    if (a.avisadoNueva || a.fuente === 'notion' || a.fuente === 'elia' || a.fuente === 'atajo') continue;
+  /* Tareas nuevas hechas en la app: van en la misma consulta de actualizadas (sin lecturas extra) */
+  for (const a of acts) {
+    if (!a.creado || a.avisadoNueva || a.fuente === 'notion' || a.fuente === 'elia' || a.fuente === 'atajo') continue;
     await avisarNueva(env, a.titulo, 'Tracker', a.inicio);
     await db.commit([{ set: `${ROOT}/actividades/${a.id}`, data: { avisadoNueva: true }, merge: true }]);
   }
