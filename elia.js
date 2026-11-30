@@ -115,12 +115,15 @@ function eliaDetail(a) {
       ${a.eKind === 'pendiente' ? kv('Para', a.ePara) + kv('Fecha límite', a.eDue ? shY(a.eDue) : 'Sin fecha') + kv('Estado', a.estado === 'Completada' ? 'Hecho' + (a.eDoneBy ? ' · ' + a.eDoneBy : '') : 'Pendiente') : ''}
       ${kv('Creado por', a.eBy)}${kv('Nota', a.notas)}
     </div></div>
+    <div class="tg"><div>Pin<small>Punto rojo al final de la barra</small></div><label class="sw"><input type="checkbox" id="ePin" ${isPin(a) ? 'checked' : ''}><i></i></label></div>
     <div class="tg"><div>Alarma<small>Solo se ve en tu tracker</small></div><label class="sw"><input type="checkbox" id="eAl" ${a.alarma === '1' ? 'checked' : ''}><i></i></label></div>
     <a class="nlink" href="https://eliaflores.github.io/Personal/planes/" target="_blank" rel="noopener"><span class="nbadge eb">E</span> Abrir en Nuestros Planes ${ic('ext')}</a>
     ${a.eKind === 'pendiente' ? `<button class="big ${a.estado === 'Completada' ? 'ghost' : ''}" data-ehecho>${ic('check')} ${a.estado === 'Completada' ? 'Marcar como pendiente' : 'Marcar como hecho'}</button>` : ''}
     <p class="note">Para editar o borrar, ábrelo en Nuestros Planes.</p></div>`);
   const sh_ = document.getElementById('sheet');
   sh_.querySelector('[data-close]').onclick = closeSheet;
+  const ePin = sh_.querySelector('#ePin');
+  if (ePin) ePin.onchange = () => { setPinLocal(a.id, ePin.checked); render() };
   const eAl = sh_.querySelector('#eAl');
   if (eAl) eAl.onchange = () => { const set = eliaAlarmas(); eAl.checked ? set.add(a.id) : set.delete(a.id); try { localStorage.setItem('tracker-elia-alarm', JSON.stringify([...set])) } catch (e) {} eliaPush() };
   const hb = sh_.querySelector('[data-ehecho]');

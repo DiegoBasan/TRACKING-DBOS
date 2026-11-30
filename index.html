@@ -106,6 +106,7 @@ header h1{flex:1;margin:0 0 0 6px;font-size:22px;font-weight:800;letter-spacing:
   header .rnd{width:34px;height:34px}
 }
 #ctoolsHost .tbtn{display:none}
+@media (max-width:899px){#btnSide{display:none!important}}
 @media (max-width:899px){#ctoolsHost .tbtn{display:grid}}
 .olegend .colm{margin-left:auto}
 /* Herramientas del calendario dentro de la barra superior */
@@ -174,6 +175,9 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
 .cd .wm,.ico.cd svg{opacity:.45}
 .pressing{transform:scale(.94)}
 .cv{background:color-mix(in srgb,var(--c) 26%,var(--card));color:color-mix(in srgb,var(--c) 70%,var(--ink));box-shadow:inset 0 0 0 1.4px color-mix(in srgb,var(--c) 70%,transparent)}
+.bar.hl{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 7px rgba(255,255,255,.18);z-index:3;animation:hlp 1.2s ease-in-out 3}
+@keyframes hlp{50%{box-shadow:0 0 0 12px rgba(255,255,255,.05)}}
+.pdot{position:absolute;right:6px;top:6px;width:9px;height:9px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px var(--card);pointer-events:none}
 .dragging,.resizing{opacity:.5}
 .dghost{position:fixed;z-index:90;pointer-events:none;transform:translate(-50%,-50%) scale(.97);box-shadow:0 4px 12px rgba(0,0,0,.14);opacity:.8;white-space:nowrap;overflow:hidden}
 .bar.edge{cursor:ew-resize!important}
@@ -588,7 +592,7 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.6.0</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.7.0</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnSearch" aria-label="Buscar tareas" title="Buscar tareas"></button>
     <button class="rnd glass" id="btnRefresh" aria-label="Actualizar"></button>
@@ -763,13 +767,17 @@ const ORIGIN={notion:'#3b82f6',elia:'#8b5cf6',mine:'#f97316'};
 /* Rojo: tareas de Notion con status HOY / TF HOY (modo activable) y tareas personales con alarma */
 const HOT='#ef4444',PRIO='#eab308';
 const GREEN='#22c55e';
+/* Pin: tareas propias guardan el campo; Notion y Elia usan este navegador (no tocan sus datos) */
+let PINSET=new Set();try{PINSET=new Set(JSON.parse(localStorage.getItem('tracker-pins')||'[]'))}catch(e){}
+const isPin=a=>a.pin==='1'||(srcOf(a)!=='mine'&&PINSET.has(a.id));
+function setPinLocal(id,on){on?PINSET.add(id):PINSET.delete(id);try{localStorage.setItem('tracker-pins',JSON.stringify([...PINSET]))}catch(e){}}
 let COLMODE='rojo';try{const v=localStorage.getItem('tracker-colm');if(['rojo','normal','activas','verde'].includes(v))COLMODE=v}catch(e){}
 /* Color por status de Notion: TF NOW / HOY en rojo, Priority en amarillo (solo si el modo está activo) */
 const statusHue=(name,def)=>{const n=String(name||'').replace(/\s+/g,' ').trim();return/^(TF )?(NOW|HOY)$/i.test(n)?HOT:/^Priority$/i.test(n)?PRIO:def};
-const notionHue=a=>{if(a.fuente!=='notion'||COLMODE!=='rojo')return null;const n=String(a.notionStatus||'').replace(/\s+/g,' ').trim();return/^(TF )?(NOW|HOY)$/i.test(n)?HOT:/^Priority$/i.test(n)?PRIO:null};
+const notionHue=a=>{if(a.fuente!=='notion'||(COLMODE!=='rojo'&&COLMODE!=='verde'))return null;const n=String(a.notionStatus||'').replace(/\s+/g,' ').trim();return/^(TF )?(NOW|HOY)$/i.test(n)?HOT:/^Priority$/i.test(n)?PRIO:null};
 const colorOf=a=>{
   if(COLMODE==='verde'&&status(a)==='Completada')return GREEN;
-  if(COLMODE==='rojo'){if(srcOf(a)!=='notion'&&a.alarma==='1')return HOT;const h=notionHue(a);if(h)return h}
+  if(COLMODE==='rojo'||COLMODE==='verde'){if(srcOf(a)!=='notion'&&a.alarma==='1')return HOT;const h=notionHue(a);if(h)return h}
   return S.nmode==='all'?(ORIGIN[a.fuente]||ORIGIN.mine):CATS[catOf(a)].c;
 };
 /* Clase de la barra según el modo: verde = completadas verdes sin tachar · activas = resaltadas, terminadas normales */
@@ -808,7 +816,7 @@ const ROOT=db.collection('tracking-dbos').doc('app');
 const COL=ROOT.collection('actividades');
 const DEV=ROOT.collection('dispositivos');
 const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
-const FIELDS=['id','titulo','inicio','fin','estado','tipo','notas','categoria','icono','orden','fuente','notionUrl','notionStatus','notionId','alarma'];
+const FIELDS=['id','titulo','inicio','fin','estado','tipo','notas','categoria','icono','orden','fuente','notionUrl','notionStatus','notionId','alarma','pin'];
 
 /* =========================================================
    ESTADO
@@ -1093,6 +1101,7 @@ function render(){
   $('view').innerHTML=S.view==='cal'?calView():S.view==='rut'?(typeof routinesView==='function'?routinesView():''):`<div class="listwrap">${listView()}</div>`;
   bindView();
   if(S.jump&&S.cmode==='full'){S.jump=false;setTimeout(()=>document.querySelector('.day.tod')?.scrollIntoView({block:'center'}),0)}
+  if(S.hlScroll){S.hlScroll=false;setTimeout(()=>document.querySelector('.bar.hl')?.scrollIntoView({block:'center',behavior:'smooth'}),0)}
   if(S.view==='rut'&&typeof bindRoutines==='function')bindRoutines();
   const ni=$('nIn');if(ni&&nv){ni.value=nv}if(ni&&nf)ni.focus();
 }
@@ -1159,7 +1168,7 @@ function calView(){
     }
     segs.forEach(({a,c0,c1,l,cl,cr})=>{
       const span=c1-c0+1;
-      h+=`<div class="bar ${barCls(a)} ${cl?'cl':''} ${cr?'cr':''}" style="--c:${colorOf(a)};grid-column:${c0+1}/${c1+2};grid-row:${l+2}" data-lp="${esc(a.id)}">${S.wrap?'':span>=2?ic(iconOf(a),'wm'):''}<span class="tx">${S.wrap?ic(iconOf(a),'ii'):''}${esc(a.titulo)}</span></div>`;
+      h+=`<div class="bar ${barCls(a)} ${cl?'cl':''} ${cr?'cr':''} ${S.hl===a.id?'hl':''}" style="--c:${colorOf(a)};grid-column:${c0+1}/${c1+2};grid-row:${l+2}" data-lp="${esc(a.id)}">${S.wrap?'':span>=2?ic(iconOf(a),'wm'):''}<span class="tx">${S.wrap?ic(iconOf(a),'ii'):''}${esc(a.titulo)}</span>${isPin(a)&&!cr?'<i class="pdot"></i>':''}</div>`;
     });
     hidden.forEach((n,c)=>{if(n)h+=`<div class="more" data-allt style="grid-column:${c+1};grid-row:${used+2}">+${n}</div>`});
     weeks+=h+'</div>';
@@ -1458,7 +1467,9 @@ document.addEventListener('pointercancel',e=>{if(LP&&(LP.active||LP.click))retur
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(LP&&LP.click)lpClose();else closeSheet();return}
   /* Shift+A: nueva tarea en el día seleccionado (sin estar escribiendo en otro campo) */
   const ae=document.activeElement,escribiendo=ae&&(/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)||ae.isContentEditable);
-  if(e.key==='A'&&e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!escribiendo){e.preventDefault();openForm(null,S.sel)}});
+  if(e.key==='A'&&e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!escribiendo){e.preventDefault();openForm(null,S.sel)}
+  /* Shift+F: buscar tareas */
+  if(e.key==='F'&&e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!escribiendo){e.preventDefault();openSearch()}});
 document.addEventListener('touchmove',e=>{if(LP&&LP.active)e.preventDefault()},{passive:false});
 
 /* =========================================================
@@ -1470,6 +1481,7 @@ $('ov').onclick=closeSheet;
 
 /* Detalle */
 function openDetail(id){
+  S.hl=null;
   const a=ACTS.find(x=>x.id===id);if(!a)return;
   if(a.fuente==='elia'){eliaDetail(a);return}
   const p=prog(a),t=isTrk(a),s=status(a),c=colorOf(a),cat=CATS[catOf(a)];
@@ -1482,6 +1494,7 @@ function openDetail(id){
     <div class="hero"><div class="ico ${stCls(s)}">${ic(iconOf(a))}</div><div class="t"><div class="lbl">${code(a)} · ${cat.n}</div><b>${esc(a.titulo)}</b></div>${pill(a)}</div>
     ${t?stepper(a):''}
     ${big}
+    <div class="tg"><div>Pin<small>Punto rojo al final de la barra</small></div><label class="sw"><input type="checkbox" id="dPin" ${isPin(a)?'checked':''}><i></i></label></div>
     ${srcOf(a)==='mine'?`<div class="tg"><div>Alarma<small>La tarea se pone en rojo</small></div><label class="sw"><input type="checkbox" id="dAl" ${a.alarma==='1'?'checked':''}><i></i></label></div>`:''}
     <div class="dcard"><div class="h">${ic('info')} Detalles de la actividad</div><div class="in">
       <div class="kv"><span>Categoría</span><b><i class="dt"></i>${cat.n}</b></div>
@@ -1510,6 +1523,7 @@ function openDetail(id){
   const ub=sh_.querySelector('[data-undo]');if(ub)ub.onclick=()=>setStage(p.n-1,false);
   sh_.querySelectorAll('[data-stage]').forEach(e=>e.onclick=()=>{const i=+e.dataset.stage;setStage(i,!p.st[i].completada)});
   const tg=sh_.querySelector('[data-toggle]');if(tg)tg.onclick=()=>setState(a,s==='Completada'?'Pendiente':s==='Pendiente'?'En curso':'Completada',id);
+  const dPin=sh_.querySelector('#dPin');if(dPin)dPin.onchange=()=>{if(srcOf(a)==='mine')saveAct({...a,pin:dPin.checked?'1':''},stOf(a.id),id,true);else{setPinLocal(id,dPin.checked);render()}};
   const dAl=sh_.querySelector('#dAl');if(dAl)dAl.onchange=()=>saveAct({...a,alarma:dAl.checked?'1':''},stOf(a.id),id,true);
   const del=sh_.querySelector('[data-del]');
   del.onclick=()=>{
@@ -1806,7 +1820,7 @@ const norm2=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u0
 function openSearch(){
   openSheet(`<div><div class="shead"><button class="rnd" data-close>${ic('x')}</button><h3>Buscar</h3><span style="width:40px"></span></div>
     <label class="f"><input id="qIn" placeholder="Título o nota…" autocomplete="off" enterkeyhint="search"></label><div id="qRes" style="margin-top:8px"></div></div>`);
-  const s=$('sheet');s.querySelector('[data-close]').onclick=closeSheet;
+  const s=$('sheet');s.querySelector('[data-close]').onclick=closeSheet;S.hl=null;
   const todas=()=>RAW.concat(ELIA);
   const draw=()=>{
     const q=norm2($('qIn').value);
@@ -1815,8 +1829,7 @@ function openSearch(){
     $('qRes').innerHTML=res.length?res.map(a=>`<div class="row" data-qid="${esc(a.id)}" style="--c:${colorOf(a)}"><span class="ico ${stCls(status(a))}">${ic(iconOf(a))}</span><div class="t"><b>${esc(a.titulo)}</b><small>${a.inicio===a.fin?shY(a.inicio):sh(a.inicio)+' – '+shY(a.fin)} · ${code(a)}</small></div></div>`).join(''):'<p class="note">Sin resultados</p>';
     s.querySelectorAll('[data-qid]').forEach(r=>r.onclick=()=>{
       const id=r.dataset.qid,a=todas().find(x=>x.id===id);if(!a)return;
-      closeSheet();S.view='cal';S.sel=a.inicio;const d=P(a.inicio);S.month=new Date(d.getFullYear(),d.getMonth(),1);render();
-      setTimeout(()=>openDetail(id),150);
+      closeSheet();S.view='cal';S.sel=a.inicio;const d=P(a.inicio);S.month=new Date(d.getFullYear(),d.getMonth(),1);S.hl=id;S.hlScroll=true;render();
     });
   };
   $('qIn').oninput=draw;setTimeout(()=>$('qIn').focus(),60);
