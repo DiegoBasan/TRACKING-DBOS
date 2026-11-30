@@ -84,6 +84,9 @@ header h1{flex:1;margin:0 0 0 6px;font-size:22px;font-weight:800;letter-spacing:
 .mhead .nav svg{width:17px;height:17px}
 .mhead .wrapb.on{background:var(--ink);color:var(--inv)}
 .mtools{display:flex;gap:6px;align-items:center;margin:0 2px 10px;flex-wrap:wrap}
+/* Barra de herramientas del calendario: se queda visible al bajar (debajo del encabezado) */
+.ctools{position:sticky;top:var(--hdrH,60px);z-index:15;background:var(--card);margin:0 calc(-1*var(--cardP,14px));padding:2px var(--cardP,14px) 0}
+.ctools .mtools{margin-bottom:8px}.ctools .olegend{margin-bottom:8px}
 .mseg{display:flex;background:var(--soft);border-radius:14px;padding:3px}
 .mseg button{height:30px;padding:0 11px;border-radius:11px;font-weight:700;font-size:12px;color:var(--mut);display:flex;align-items:center;gap:5px}
 .mseg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
@@ -1083,7 +1086,7 @@ function calView(){
   if(S.cmode==='foco')return focoView();
   const m=S.month,first=new Date(m.getFullYear(),m.getMonth(),1),lastD=new Date(m.getFullYear(),m.getMonth()+1,0);
   const start=addD(first,-first.getDay());
-  const end=addD(lastD,6-lastD.getDay());
+  const end=addD(lastD,6-lastD.getDay()+21);   // el mes + 3 semanas más, para ver el cierre sin cambiar de mes
   let weeks='';
   for(let ws=start;ws<=end;ws=addD(ws,7)){
     const wsS=Y(ws),weS=Y(addD(ws,6));
@@ -1112,7 +1115,7 @@ function calView(){
   return`<div class="calwrap"><div class="card">
     <div class="mhead"><b>${MES[m.getMonth()]} ${m.getFullYear()}</b>
       <div class="nav"><button class="today" data-today>Hoy</button><button data-mv="-1">${ic('left')}</button><button data-mv="1">${ic('right')}</button></div></div>
-    ${calTools()}
+    <div class="ctools">${calTools()}</div>
     <div class="cal ${S.wrap?'wrap':''}"><div class="dow"><span>D</span><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span></div>${weeks}</div>
   </div><div class="side">${dayPanel()}${notesCard()}</div></div>`;
 }
@@ -1740,6 +1743,7 @@ $('btnRefresh').onclick=async()=>{
   catch(e){toast('No se pudo actualizar: '+e.message)}
   b.disabled=false;b.style.opacity=1;b.classList.remove('girando')};
 setSync('busy');
+const HDR=document.querySelector('header');const setHdr=()=>document.documentElement.style.setProperty('--hdrH',HDR.offsetHeight+'px');setHdr();addEventListener('resize',setHdr);
 render();
 COL.where('fin','>=',Y(addD(new Date(),-120))).onSnapshot({includeMetadataChanges:true},snap=>{
   ingest(snap.docs.map(d=>d.data()));
