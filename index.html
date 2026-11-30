@@ -592,7 +592,7 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.9.1</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.10.0</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnSearch" aria-label="Buscar tareas" title="Buscar tareas"></button>
     <button class="rnd glass" id="btnRefresh" aria-label="Actualizar"></button>
@@ -871,7 +871,7 @@ function saveAct(a,st,reopen,silent){
   render();if(reopen)openDetail(reopen);
   const doc={};FIELDS.forEach(k=>doc[k]=a[k]??'');
   doc.etapas=st.map((s,k)=>({id:s.id||a.id+'-'+(k+1)+'-'+Math.random().toString(36).slice(2,6),titulo:s.titulo,fecha:s.fecha||'',completada:!!s.completada,completadaEn:s.completadaEn||''}));
-  doc.actualizado=TS();
+  doc.actualizado=TS();if(i<0)doc.creado=TS();
   if(!silent)toast('Guardado');
   return COL.doc(a.id).set(doc,{merge:true}).catch(e=>toast('Error al guardar: '+e.message));
 }

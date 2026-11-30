@@ -207,16 +207,31 @@ async function push(env, db, dev, title, body, tag) {
   return false;
 }
 
+// Aviso de tarea nueva a todos los dispositivos (Notion, atajos, Nuestros Planes y la app)
+async function avisarNueva(env, titulo, origen, fecha) {
+  try {
+    const db = new DB(env), devs = (await db.query({ col: 'dispositivos' })).filter(d => d.token);
+    const body = (titulo || '(sin título)').slice(0, 120) + (/^\d{4}-\d{2}-\d{2}$/.test(fecha || '') ? ' · ' + corto(fecha) : '');
+    await Promise.all(devs.map(d => push(env, db, d, 'Nueva tarea · ' + origen, body, 'nueva-' + Date.now())));
+  } catch (e) { console.warn('avisarNueva', e.message) }
+}
+
 // ---------- Cada minuto ----------
 async function cadaMinuto(env) {
   const db = new DB(env);
   const desde = new Date(Date.now() - 3 * 60e3);
-  const [acts, ruts, devsCambio, due] = await Promise.all([
+  const [acts, ruts, devsCambio, due, nuevas] = await Promise.all([
     db.query({ col: 'actividades', where: [['actualizado', '>=', desde]], fields: ACT_FIELDS }),
     db.query({ col: 'rutinas', where: [['actualizado', '>=', desde]], fields: ['nombre'] }),
     db.query({ col: 'dispositivos', where: [['actualizado', '>=', desde]] }),
     db.query({ col: 'avisos', where: [['sendAt', '<=', new Date()]], limit: 20 }),
+    db.query({ col: 'actividades', where: [['creado', '>=', desde]], fields: ['titulo', 'inicio', 'fuente', 'avisadoNueva'] }),
   ]);
+  for (const a of nuevas) {
+    if (a.avisadoNueva || a.fuente === 'notion' || a.fuente === 'elia' || a.fuente === 'atajo') continue;
+    await avisarNueva(env, a.titulo, 'Tracker', a.inicio);
+    await db.commit([{ set: `${ROOT}/actividades/${a.id}`, data: { avisadoNueva: true }, merge: true }]);
+  }
   // 1) Recalcular lo que cambió
   if (acts.length) {
     await avisosTareas(db, acts);
@@ -330,8 +345,10 @@ async function webhook(env, body) {
   let pg; try { pg = await notion(env, 'pages/' + ent.id) } catch (e) { if (e.status === 404) await db.commit([{ del: path }]); return }
   if (!esDeLaBase(pg)) return;   // otra página de Notion: se ignora
   if (pg.archived || pg.in_trash) { await db.commit([{ del: path }]); return }
-  const w = mapPagina(pg, await db.get(path), await grupos(env));
+  const prev = await db.get(path);
+  const w = mapPagina(pg, prev, await grupos(env));
   if (w) await db.commit([w]);
+  if (body.type === 'page.created' && !prev && w) await avisarNueva(env, w.data.titulo, 'Notion', w.data.inicio);
 }
 
 // ---------- Atajos de iPhone: agregar sin abrir la app ----------
@@ -413,6 +430,7 @@ async function idea(env, u, req) {
     const by = Object.keys(names).find(uid => norm(names[uid]) === quien) || s.uid;
     const now = Date.now();
     await s.crear('ideas', { title: titulo, by, icon: '', emoji: '', cat, note: String(q('nota') || ''), activities: [], costs: [], budget: 0, place: String(q('lugar') || ''), link: '', related: [], likes: {}, done: false, owner: s.uid, createdAt: now, updatedAt: now });
+    await avisarNueva(env, titulo, 'Elia · idea', '');
     return txt(`✓ Idea guardada · ${names[by] || ''}`);
   } catch (e) { return txt(e.message, 500) }
 }
@@ -428,6 +446,7 @@ async function agregar(env, u, req) {
     await grupos(env); const st = (OPCIONES.find(o => norm(o.name) === norm(q('tipo'))) || {}).name || STATUS_HOY;
     const pg = await notion(env, 'pages', 'POST', { parent: { database_id: DB_ID }, properties: { Tarea: { title: [{ text: { content: texto.slice(0, 1900) } }] }, [STATUS_PROP]: { status: { name: st } }, Fecha: { date: { start: fecha } } } });
     const w = mapPagina(pg, null, await grupos(env)); if (w) await new DB(env).commit([w]);
+    await avisarNueva(env, texto, 'Notion', fecha);
     return txt(`✓ Notion · ${st} · ${corto(fecha)}`);
   }
   if (para.startsWith('elia') || para.startsWith('plan')) {
@@ -436,14 +455,17 @@ async function agregar(env, u, req) {
       const tipo = pick(E_TYPES.concat(propios(await S.pareja())), q('tipo')) || 'plan';
       if (tipo === 'pendiente') {
         await S.crear('pendientes', { t: texto, para: 'ambos', due: fecha, note: '', done: false, doneAt: null, doneBy: null, createdBy: S.uid, createdAt: now, updatedAt: now });
+        await avisarNueva(env, texto, 'Elia · pendiente', fecha);
         return txt(`✓ Pendiente de Elia · ${corto(fecha)}`);
       }
       await S.crear('eventos', { title: texto, type: tipo, date: fecha, endDate: null, allDay: true, time: '', endTime: '', repeat: 'no', planId: null, place: '', note: '', remind: ['7d', '1d', '0d', '1h'], createdBy: S.uid, createdAt: now, updatedAt: now });
+      await avisarNueva(env, texto, 'Elia', fecha);
       return txt(`✓ Elia · ${corto(fecha)}`);
     } catch (e) { return txt(e.message, 500) }
   }
   const id = 'A' + Date.now().toString(36).toUpperCase();
   await new DB(env).commit([{ set: `${ROOT}/actividades/${id}`, data: { id, titulo: texto, inicio: fecha, fin: fecha, estado: 'Pendiente', tipo: 'simple', notas: '', categoria: pick(MIS_CATS, q('tipo')) || '', icono: '', orden: '', fuente: 'atajo', etapas: [] }, stamp: true }]);
+  await avisarNueva(env, texto, 'Personal', fecha);
   return txt(`✓ Personal · ${corto(fecha)}`);
 }
 
