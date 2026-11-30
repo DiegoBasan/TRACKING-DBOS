@@ -85,6 +85,20 @@ header h1{flex:1;margin:0 0 0 6px;font-size:22px;font-weight:800;letter-spacing:
 .mhead .wrapb.on{background:var(--ink);color:var(--inv)}
 .mtools{display:flex;gap:6px;align-items:center;margin:0 2px 10px;flex-wrap:wrap}
 /* Barra de herramientas del calendario: se queda visible al bajar (debajo del encabezado) */
+/* Celular: barra compacta (sin título ni texto de En línea; herramientas en una fila aparte) */
+@media (max-width:899px){
+  body.is-cal header #title{display:none}
+  header{padding:calc(6px + env(safe-area-inset-top)) 4px 6px;gap:6px}
+  #sync{margin-left:auto}
+  #syncTx{display:none}
+  #ctoolsHost{order:9;flex:1 1 100%;justify-content:flex-start;gap:6px}
+  #ctoolsHost .mseg button{padding:5px 8px;font-size:11px}
+  #ctoolsHost .mchip{width:28px;height:28px;border-radius:9px}
+  #ctoolsHost .olegend{flex-wrap:nowrap;overflow-x:auto;max-width:100%;gap:6px;font-size:10.5px}
+  #ctoolsHost .olegend button{padding:4px 8px;font-size:10.5px;flex:none}
+  #ctoolsHost .mtxt{padding:4px 8px}
+  header .rnd{width:34px;height:34px}
+}
 /* Herramientas del calendario dentro de la barra superior */
 header{flex-wrap:wrap}
 #ctoolsHost{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
@@ -1056,6 +1070,7 @@ function render(){
   renderNav();
   $('ctoolsHost').innerHTML=S.view==='cal'?calTools():'';
   $('btnSide').style.display=S.view==='cal'?'':'none';
+  document.body.classList.toggle('is-cal',S.view==='cal');
   $('view').innerHTML=S.view==='cal'?calView():S.view==='rut'?(typeof routinesView==='function'?routinesView():''):`<div class="listwrap">${listView()}</div>`;
   bindView();
   if(S.view==='rut'&&typeof bindRoutines==='function')bindRoutines();
@@ -1416,7 +1431,10 @@ function lpEnd(e){
 document.addEventListener('pointermove',lpMove,{passive:true});
 document.addEventListener('pointerup',lpEnd);
 document.addEventListener('pointercancel',e=>{if(LP&&(LP.active||LP.click))return;lpCancel()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(LP&&LP.click)lpClose();else closeSheet()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(LP&&LP.click)lpClose();else closeSheet();return}
+  /* Shift+A: nueva tarea en el día seleccionado (sin estar escribiendo en otro campo) */
+  const ae=document.activeElement,escribiendo=ae&&(/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)||ae.isContentEditable);
+  if(e.key==='A'&&e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!escribiendo){e.preventDefault();openForm(null,S.sel)}});
 document.addEventListener('touchmove',e=>{if(LP&&LP.active)e.preventDefault()},{passive:false});
 
 /* =========================================================
@@ -1558,6 +1576,7 @@ function openForm(id,day,preDest){
       const ab=s.querySelector('[data-cat=""]');if(ab){ab.style.setProperty('--c',CATS[ac].c);ab.innerHTML=ic('sparkle')+' Auto · '+CATS[ac].n}
     };
     $('fT').oninput=live;$('fN').oninput=live;live();
+    if(!id)setTimeout(()=>$('fT')?.focus(),60);
     s.querySelectorAll('[data-tipo]').forEach(b=>b.onclick=()=>{grab();tipo=b.dataset.tipo;if(tipo==='tracker'&&!draft.length)draft=[{titulo:'',fecha:pk.s,completada:false},{titulo:'',fecha:pk.e,completada:false}];repaint()});
     s.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{grab();a.categoria=b.dataset.cat;repaint()});
     if(s.querySelector('[data-ipt]'))s.querySelector('[data-ipt]').onclick=()=>{grab();showIcons=!showIcons;repaint()};
