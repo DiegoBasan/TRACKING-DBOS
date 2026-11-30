@@ -754,7 +754,7 @@ let REDHOY=false;try{REDHOY=localStorage.getItem('tracker-redhoy')==='1'}catch(e
 /* Color por status de Notion: TF NOW / HOY en rojo, Priority en amarillo (solo si el modo está activo) */
 const statusHue=(name,def)=>{const n=String(name||'').replace(/\s+/g,' ').trim();return/^(TF )?(NOW|HOY)$/i.test(n)?HOT:/^Priority$/i.test(n)?PRIO:def};
 const notionHue=a=>{if(a.fuente!=='notion'||!REDHOY)return null;const n=String(a.notionStatus||'').replace(/\s+/g,' ').trim();return/^(TF )?(NOW|HOY)$/i.test(n)?HOT:/^Priority$/i.test(n)?PRIO:null};
-const colorOf=a=>(REDHOY&&srcOf(a)==='mine'&&a.alarma==='1')?HOT:(notionHue(a)||(S.nmode==='all'?(ORIGIN[a.fuente]||ORIGIN.mine):CATS[catOf(a)].c));
+const colorOf=a=>(REDHOY&&srcOf(a)!=='notion'&&a.alarma==='1')?HOT:(notionHue(a)||(S.nmode==='all'?(ORIGIN[a.fuente]||ORIGIN.mine):CATS[catOf(a)].c));
 
 /* =========================================================
    FECHAS

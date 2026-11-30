@@ -71,6 +71,8 @@ function eOccur(ev) {
   }
   return out;
 }
+/* Alarmas de Nuestros Planes: solo se guardan en este navegador, nunca en su base de datos */
+function eliaAlarmas() { try { return new Set(JSON.parse(localStorage.getItem('tracker-elia-alarm') || '[]')) } catch (e) { return new Set() } }
 function eliaItems() {
   if (!eliaOn) return [];
   const items = [];
@@ -89,6 +91,8 @@ function eliaItems() {
     const para = p.para === 'ambos' ? 'Ambos' : (E.names[p.para] || '');
     items.push({ id: `elia:pe:${p.id}`, titulo: p.t || '(sin título)', inicio: dia, fin: dia, estado: p.done ? 'Completada' : 'Pendiente', tipo: 'simple', notas: p.note || '', categoria: 'elia', icono: 'checklist', orden: '', fuente: 'elia', notionUrl: '', notionStatus: '', eKind: 'pendiente', eTipo: 'Pendiente', ePara: para, eDue: p.due || '', eBy: E.names[p.createdBy] || '', eDoneBy: p.done ? (E.names[p.doneBy] || '') : '' });
   }
+  const AL = eliaAlarmas();
+  items.forEach(it => { it.alarma = AL.has(it.id) ? '1' : '' });
   return items;
 }
 function eliaPush() {
@@ -111,11 +115,14 @@ function eliaDetail(a) {
       ${a.eKind === 'pendiente' ? kv('Para', a.ePara) + kv('Fecha límite', a.eDue ? shY(a.eDue) : 'Sin fecha') + kv('Estado', a.estado === 'Completada' ? 'Hecho' + (a.eDoneBy ? ' · ' + a.eDoneBy : '') : 'Pendiente') : ''}
       ${kv('Creado por', a.eBy)}${kv('Nota', a.notas)}
     </div></div>
+    <div class="tg"><div>Alarma<small>Solo se ve en tu tracker</small></div><label class="sw"><input type="checkbox" id="eAl" ${a.alarma === '1' ? 'checked' : ''}><i></i></label></div>
     <a class="nlink" href="https://eliaflores.github.io/Personal/planes/" target="_blank" rel="noopener"><span class="nbadge eb">E</span> Abrir en Nuestros Planes ${ic('ext')}</a>
     ${a.eKind === 'pendiente' ? `<button class="big ${a.estado === 'Completada' ? 'ghost' : ''}" data-ehecho>${ic('check')} ${a.estado === 'Completada' ? 'Marcar como pendiente' : 'Marcar como hecho'}</button>` : ''}
     <p class="note">Para editar o borrar, ábrelo en Nuestros Planes.</p></div>`);
   const sh_ = document.getElementById('sheet');
   sh_.querySelector('[data-close]').onclick = closeSheet;
+  const eAl = sh_.querySelector('#eAl');
+  if (eAl) eAl.onchange = () => { const set = eliaAlarmas(); eAl.checked ? set.add(a.id) : set.delete(a.id); try { localStorage.setItem('tracker-elia-alarm', JSON.stringify([...set])) } catch (e) {} eliaPush() };
   const hb = sh_.querySelector('[data-ehecho]');
   if (hb) hb.onclick = () => eliaHecho(a.id.replace('elia:pe:', ''), a.estado !== 'Completada').then(() => { closeSheet(); toast('Listo en Nuestros Planes') }).catch(e => toast('No se pudo: ' + e.message));
 }
