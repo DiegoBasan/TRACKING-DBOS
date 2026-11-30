@@ -486,6 +486,15 @@ export default {
         const w = mapPagina(pg, prev ? { ...prev, notionStatus: '' } : null, G); if (w) await db.commit([w]);
         return json({ ok: true });
       }
+      if (u.pathname === '/notion-fecha' && req.method === 'POST') {   // mover o extender las fechas de una tarea de Notion
+        const b = await req.json(); if (!b.notionId || !b.inicio) return json({ ok: false, error: 'Faltan datos' }, 400);
+        const fin = b.fin && b.fin > b.inicio ? b.fin : b.inicio;
+        const pg = await notion(env, 'pages/' + b.notionId, 'PATCH', { properties: { Fecha: { date: { start: b.inicio, ...(fin !== b.inicio ? { end: fin } : {}) } } } });
+        const db = new DB(env), path = `${ROOT}/actividades/${nid(pg.id)}`, G = await grupos(env);
+        const prev = await db.get(path);
+        const w = mapPagina(pg, prev ? { ...prev, notionStatus: '' } : null, G); if (w) await db.commit([w]);
+        return json({ ok: true, inicio: b.inicio, fin });
+      }
       if (u.pathname === '/atajos-perfil' && req.method === 'POST') { try { return json(await perfilElia(env, await req.json())) } catch (e) { return json({ ok: false, error: e.message }) } }
       if (u.pathname === '/atajos-registrar' && req.method === 'POST') return json(await atajosRegistrar(env, await req.json().catch(() => ({}))));
       if (u.pathname === '/agregar') return await agregar(env, u, req);

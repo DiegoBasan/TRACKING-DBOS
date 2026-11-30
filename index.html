@@ -138,8 +138,9 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
 .cd{background:color-mix(in srgb,var(--c) 9%,var(--card));color:var(--mut);text-decoration:line-through;text-decoration-thickness:1.5px}
 .cd .wm,.ico.cd svg{opacity:.45}
 .pressing{transform:scale(.94)}
-.dragging{opacity:.35}
-.dghost{position:fixed;z-index:90;pointer-events:none;transform:translate(-50%,-50%) rotate(-2deg);box-shadow:0 10px 28px rgba(0,0,0,.28);opacity:.95;white-space:nowrap;overflow:hidden}
+.dragging,.resizing{opacity:.5}
+.dghost{position:fixed;z-index:90;pointer-events:none;transform:translate(-50%,-50%) scale(.97);box-shadow:0 4px 12px rgba(0,0,0,.14);opacity:.8;white-space:nowrap;overflow:hidden}
+.bar.edge{cursor:ew-resize!important}
 .day.dropover{border-color:var(--ink);background:color-mix(in srgb,var(--c,#888) 14%,var(--card))}
 
 /* Panel del día / filas */
@@ -757,7 +758,7 @@ const ROOT=db.collection('tracking-dbos').doc('app');
 const COL=ROOT.collection('actividades');
 const DEV=ROOT.collection('dispositivos');
 const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
-const FIELDS=['id','titulo','inicio','fin','estado','tipo','notas','categoria','icono','orden','fuente','notionUrl','notionStatus','alarma'];
+const FIELDS=['id','titulo','inicio','fin','estado','tipo','notas','categoria','icono','orden','fuente','notionUrl','notionStatus','notionId','alarma'];
 
 /* =========================================================
    ESTADO
@@ -1283,6 +1284,7 @@ let LP=null;
 function bindLP(el){
   el.addEventListener('pointerdown',e=>{
     if(e.button>0||e.target.closest('[data-grip]'))return;
+    if(el.classList.contains('bar')&&matchMedia('(hover:hover) and (pointer:fine)').matches){const edge=barEdge(el,e);if(edge){lpResize(el,e,edge);return}}
     LP={el,id:el.dataset.lp,x0:e.clientX,y0:e.clientY,active:false,timer:setTimeout(lpActivate,220)};
     el.classList.add('pressing');
   });
@@ -1301,9 +1303,35 @@ function dayAt(x,y){return document.elementsFromPoint(x,y).find(el=>el.classList
 /* Mueve la tarea conservando su duración */
 function moverActividad(a,nuevoInicio){
   const shift=dd(a.inicio,nuevoInicio);
-  const nuevo={...a,inicio:nuevoInicio,fin:Y(addD(P(a.fin),shift))};
-  saveAct(nuevo,stOf(a.id),null,true);
-  toast('Movida a '+sh(nuevoInicio));
+  cambiarFechas(a,nuevoInicio,Y(addD(P(a.fin),shift)));
+}
+/* Cambia inicio/fin: Notion (vía Worker, con vista optimista) o tareas propias (Firestore) */
+function cambiarFechas(a,inicio,fin){
+  if(srcOf(a)==='notion'){
+    const up=x=>x.id===a.id?{...x,inicio,fin}:x;
+    RAW=RAW.map(up);applyFilter();render();
+    fetch(FN+'notion-fecha',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({notionId:a.notionId,inicio,fin})})
+      .then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.error);toast('Notion: '+(inicio===fin?sh(inicio):sh(inicio)+' – '+sh(fin)))})
+      .catch(e=>{RAW=RAW.map(x=>x.id===a.id?a:x);applyFilter();render();toast('No se pudo mover: '+e.message)});
+    return;
+  }
+  saveAct({...a,inicio,fin},stOf(a.id),null,true);
+  toast(inicio===fin?'Movida a '+sh(inicio):sh(inicio)+' – '+sh(fin));
+}
+/* Asas: en los extremos de una barra (compu) se arrastra para extender o acortar */
+const barEdge=(el,e)=>{const r=el.getBoundingClientRect();if(r.width<24)return null;if(e.clientX-r.left<=8)return'l';if(r.right-e.clientX<=8)return'r';return null};
+let HOVB=null;
+document.addEventListener('pointermove',e=>{
+  if(LP||!matchMedia('(hover:hover) and (pointer:fine)').matches)return;
+  const b=e.target.closest?.('.bar[data-lp]')||null,edge=b&&barEdge(b,e)?b:null;
+  if(HOVB&&HOVB!==edge)HOVB.classList.remove('edge');
+  if(edge)edge.classList.add('edge');HOVB=edge;
+},{passive:true});
+function lpResize(el,e,edge){
+  const a=ACTS.find(x=>x.id===el.dataset.lp);
+  if(!a||a.fuente==='elia'){toast('Esta tarea no se puede extender aquí');return}
+  LP={el,id:a.id,a,x0:e.clientX,y0:e.clientY,active:true,resize:edge,timer:null};
+  el.classList.add('resizing');
 }
 function lpActivate(){
   if(!LP)return;
@@ -1311,7 +1339,6 @@ function lpActivate(){
   LP.active=true;LP.a=a;
   /* Computadora: mantener presionada y arrastrar = mover a otra fecha (solo tareas propias) */
   if(!LP.click&&matchMedia('(hover:hover) and (pointer:fine)').matches){
-    if(srcOf(a)!=='mine'){toast('Solo se pueden mover tareas tuyas');lpCancel();return}
     LP.drag=true;LP.el.classList.add('dragging');
     const g=LP.el.cloneNode(true);g.classList.remove('pressing','dragging');g.classList.add('dghost');
     g.style.width=LP.el.offsetWidth+'px';g.style.left=LP.x0+'px';g.style.top=LP.y0+'px';
@@ -1334,8 +1361,8 @@ function lpMove(e){
   if(!LP||LP.click)return;
   const dx=e.clientX-LP.x0,dy=e.clientY-LP.y0;
   if(!LP.active){if(Math.hypot(dx,dy)>12)lpCancel();return}
-  if(LP.drag){
-    LP.ghost.style.left=e.clientX+'px';LP.ghost.style.top=e.clientY+'px';
+  if(LP.resize||LP.drag){
+    if(LP.drag)LP.ghost.style.left=e.clientX+'px',LP.ghost.style.top=e.clientY+'px';
     const dEl=dayAt(e.clientX,e.clientY);
     if(dEl!==LP.over){LP.over?.classList.remove('dropover');LP.over=dEl;dEl?.classList.add('dropover')}
     return;
@@ -1346,6 +1373,16 @@ function lpMove(e){
 function lpEnd(e){
   if(!LP||LP.click)return;
   const L=LP;clearTimeout(L.timer);L.el.classList.remove('pressing');LP=null;
+  if(L.resize){
+    L.el.classList.remove('resizing');L.over?.classList.remove('dropover');
+    const nuevo=dayAt(e.clientX,e.clientY)?.dataset.day;
+    if(nuevo){
+      let ini=L.a.inicio,fin=L.a.fin;
+      if(L.resize==='r')fin=nuevo<ini?ini:nuevo;else ini=nuevo>fin?fin:nuevo;
+      if(ini!==L.a.inicio||fin!==L.a.fin)cambiarFechas(L.a,ini,fin);
+    }
+    return;
+  }
   if(L.drag){
     L.ghost.remove();L.el.classList.remove('dragging');L.over?.classList.remove('dropover');
     const dEl=dayAt(e.clientX,e.clientY),nuevo=dEl?.dataset.day;
