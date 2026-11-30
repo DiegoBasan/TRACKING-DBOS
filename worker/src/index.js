@@ -217,9 +217,9 @@ async function avisarNueva(env, titulo, origen, fecha) {
 }
 
 // ---------- Cada minuto ----------
-async function cadaMinuto(env) {
+async function cadaMinuto(env, ventanaMin = 3) {
   const db = new DB(env);
-  const desde = new Date(Date.now() - 3 * 60e3);
+  const desde = new Date(Date.now() - ventanaMin * 60e3);
   const [acts, ruts, devsCambio, due] = await Promise.all([
     db.query({ col: 'actividades', where: [['actualizado', '>=', desde]], fields: ACT_FIELDS }),
     db.query({ col: 'rutinas', where: [['actualizado', '>=', desde]], fields: ['nombre'] }),
@@ -529,6 +529,9 @@ export default {
   async scheduled(ev, env, ctx) {
     if (ev.cron === '10 8 * * *') return diario(env);
     if (ev.cron === '30 9 * * *') { const r = await notionDesde(env, new Date(Date.now() - 26 * 3600e3).toISOString()); console.log('Notion diario', JSON.stringify(r)); return }
-    return cadaMinuto(env);
+    /* De 11 pm a 5 am (hora de Chihuahua, UTC-6) solo se revisa una vez por hora, para gastar pocas lecturas */
+    const hora = (new Date().getUTCHours() + 18) % 24, noche = hora >= 23 || hora < 5;
+    if (noche && new Date().getUTCMinutes() !== 0) return;
+    return cadaMinuto(env, noche ? 60 : 3);
   },
 };
