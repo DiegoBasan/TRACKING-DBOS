@@ -720,10 +720,12 @@ const iconOf=a=>(a.icono&&ICONS[a.icono])?a.icono:(detectIcon(autoText(a))||CATS
 /* En modo Todo: azul = Notion, naranja = tuyas, morado = Elia */
 const ORIGIN={notion:'#3b82f6',elia:'#8b5cf6',mine:'#f97316'};
 /* Rojo: tareas de Notion con status HOY / TF HOY (modo activable) y tareas personales con alarma */
-const HOT='#ef4444';
+const HOT='#ef4444',PRIO='#eab308';
 let REDHOY=false;try{REDHOY=localStorage.getItem('tracker-redhoy')==='1'}catch(e){}
-const isHot=a=>(a.fuente==='notion'&&REDHOY&&/^(TF )?HOY$/i.test(String(a.notionStatus||'').replace(/\s+/g,' ').trim()))||(srcOf(a)==='mine'&&a.alarma==='1');
-const colorOf=a=>isHot(a)?HOT:S.nmode==='all'?(ORIGIN[a.fuente]||ORIGIN.mine):CATS[catOf(a)].c;
+/* Color por status de Notion: TF NOW / HOY en rojo, Priority en amarillo (solo si el modo está activo) */
+const statusHue=(name,def)=>{const n=String(name||'').replace(/\s+/g,' ').trim();return/^(TF )?(NOW|HOY)$/i.test(n)?HOT:/^Priority$/i.test(n)?PRIO:def};
+const notionHue=a=>{if(a.fuente!=='notion'||!REDHOY)return null;const n=String(a.notionStatus||'').replace(/\s+/g,' ').trim();return/^(TF )?(NOW|HOY)$/i.test(n)?HOT:/^Priority$/i.test(n)?PRIO:null};
+const colorOf=a=>(srcOf(a)==='mine'&&a.alarma==='1')?HOT:(notionHue(a)||(S.nmode==='all'?(ORIGIN[a.fuente]||ORIGIN.mine):CATS[catOf(a)].c));
 
 /* =========================================================
    FECHAS
@@ -1120,7 +1122,7 @@ function calTools(){
     <div class="mseg"><button data-nm="hoy" class="${S.nmode!=='all'?'on':''}"><span class="nbadge sm">N</span> HOY</button><button data-nm="all" class="${S.nmode==='all'?'on':''}">Todo</button></div>
     ${S.cmode==='mes'?`<button class="mchip ${S.wrap?'on':''}" data-wrap title="Texto completo">${ic('wrap')}</button>`:''}
   </div>
-  <div class="olegend">${[['notion','Notion'],['mine','Mías'],['elia','Elia']].filter(([k])=>k!=='elia'||ELIA.length||S.hide.has('elia')).map(([k,n])=>`<button data-src="${k}" class="${S.hide.has(k)?'off':''}"><i style="background:${ORIGIN[k]}"></i>${n}</button>`).join('')}${S.cmode==='mes'?`<button class="mtxt ${S.allt?'on':''}" data-allt>${S.allt?'Todas':'Resumen'}</button>`:''}<button class="mtxt ${REDHOY?'on':''}" data-redhoy style="color:${HOT}">${REDHOY?'Rojo HOY ✓':'Rojo HOY'}</button></div>`;
+  <div class="olegend">${[['notion','Notion'],['mine','Mías'],['elia','Elia']].filter(([k])=>k!=='elia'||ELIA.length||S.hide.has('elia')).map(([k,n])=>`<button data-src="${k}" class="${S.hide.has(k)?'off':''}"><i style="background:${ORIGIN[k]}"></i>${n}</button>`).join('')}${S.cmode==='mes'?`<button class="mtxt ${S.allt?'on':''}" data-allt>${S.allt?'Todas':'Resumen'}</button>`:''}<button class="mtxt ${REDHOY?'on':''}" data-redhoy style="color:${HOT}">${REDHOY?'Colores status ✓':'Colores status'}</button></div>`;
 }
 /* Vista por semana: un renglón por día, tareas grandes a lo ancho */
 function focoView(){
@@ -1224,7 +1226,7 @@ function bindView(){
   v.querySelectorAll('[data-wv]').forEach(e=>e.onclick=()=>{S.sel=Y(addD(P(S.sel),+e.dataset.wv));const d=P(S.sel);S.month=new Date(d.getFullYear(),d.getMonth(),1);render()});
   v.querySelectorAll('[data-cm]').forEach(e=>e.onclick=()=>{S.cmode=e.dataset.cm;try{localStorage.setItem('tracker-cmode',S.cmode)}catch(er){}render()});
   v.querySelectorAll('[data-allt]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();S.allt=!S.allt;try{localStorage.setItem('tracker-allt',S.allt?'1':'0')}catch(er){}render();toast(S.allt?'Mostrando todas las tareas':'Vista resumida')});
-  v.querySelectorAll('[data-redhoy]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();REDHOY=!REDHOY;try{localStorage.setItem('tracker-redhoy',REDHOY?'1':'0')}catch(er){}render();toast(REDHOY?'HOY y TF HOY en rojo':'Colores normales')});
+  v.querySelectorAll('[data-redhoy]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();REDHOY=!REDHOY;try{localStorage.setItem('tracker-redhoy',REDHOY?'1':'0')}catch(er){}render();toast(REDHOY?'HOY y TF NOW en rojo, Priority en amarillo':'Colores normales')});
   v.querySelectorAll('[data-src]').forEach(e=>e.onclick=()=>{const k=e.dataset.src;S.hide.has(k)?S.hide.delete(k):S.hide.add(k);try{localStorage.setItem('tracker-hide',JSON.stringify([...S.hide]))}catch(er){}applyFilter();render()});
   v.querySelectorAll('[data-nm]').forEach(e=>e.onclick=()=>{S.nmode=e.dataset.nm;try{localStorage.setItem('tracker-nmode',S.nmode)}catch(er){}applyFilter();render();
     if(S.nmode==='all')toast(`Todo: ${RAW.filter(a=>a.fuente==='notion').length} de Notion · azul Notion, naranja tuyas, morado Elia`)});
@@ -1731,7 +1733,7 @@ function atajosBox(){const b=$('atBox');if(!b)return;let k='';try{k=localStorage
 let NST=[];try{NST=JSON.parse(localStorage.getItem('tracker-nst')||'[]')}catch(e){}
 const NST_COL={default:'#9b9a97',gray:'#9b9a97',brown:'#a0745b',orange:'#e0802f',yellow:'#d6a72b',green:'#4c9a6a',blue:'#3b82f6',purple:'#8b5cf6',pink:'#d4537e',red:'#e24b4a'};
 async function cargarNST(){try{const j=await(await fetch(FN+'notion-estados')).json();if(j.ok&&j.opciones){NST=j.opciones;localStorage.setItem('tracker-nst',JSON.stringify(NST))}}catch(e){}return NST}
-const nstChips=(cur,attr)=>NST.map(o=>`<button class="chip ${o.name===cur?'on':''}" ${attr}="${esc(o.name)}" style="--c:${NST_COL[o.color]||'#9b9a97'}"><i class="dt"></i>${esc(o.name)}</button>`).join('');
+const nstChips=(cur,attr)=>NST.map(o=>`<button class="chip ${o.name===cur?'on':''}" ${attr}="${esc(o.name)}" style="--c:${statusHue(o.name,NST_COL[o.color]||'#9b9a97')}"><i class="dt"></i>${esc(o.name)}</button>`).join('');
 $('btnRefresh').onclick=async()=>{
   const b=$('btnRefresh');b.disabled=true;b.style.opacity=.5;b.classList.add('girando');
   try{const r=await fetch(FN+'notion-ahora',{method:'POST'});const j=await r.json();if(!j.ok)throw new Error(j.error||r.status);toast(j.cambiadas?`Notion: ${j.cambiadas} cambio${j.cambiadas>1?'s':''}`:'Notion al día ✓')}
