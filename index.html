@@ -588,8 +588,9 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.4.0</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.5.0</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
+    <button class="rnd glass" id="btnSearch" aria-label="Buscar tareas" title="Buscar tareas"></button>
     <button class="rnd glass" id="btnRefresh" aria-label="Actualizar"></button>
     <button class="rnd glass" id="btnCfg" aria-label="Ajustes"></button>
   </header>
@@ -1796,6 +1797,28 @@ const HDR=document.querySelector('header');const setHdr=()=>document.documentEle
 let NOSIDE=false;try{NOSIDE=localStorage.getItem('tracker-noside')==='1'}catch(e){}
 document.body.classList.toggle('noside',NOSIDE);
 $('btnSide').innerHTML=ic('sidebar');
+/* Buscador: busca en todas las tareas (Notion, mías y Elia), sin importar el filtro de vista */
+const norm2=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
+function openSearch(){
+  openSheet(`<div><div class="shead"><button class="rnd" data-close>${ic('x')}</button><h3>Buscar</h3><span style="width:40px"></span></div>
+    <label class="f"><input id="qIn" placeholder="Título o nota…" autocomplete="off" enterkeyhint="search"></label><div id="qRes" style="margin-top:8px"></div></div>`);
+  const s=$('sheet');s.querySelector('[data-close]').onclick=closeSheet;
+  const todas=()=>RAW.concat(ELIA);
+  const draw=()=>{
+    const q=norm2($('qIn').value);
+    if(!q){$('qRes').innerHTML='';return}
+    const res=todas().filter(a=>norm2(a.titulo+' '+(a.notas||'')).includes(q)).sort((a,b)=>String(b.inicio).localeCompare(String(a.inicio))).slice(0,60);
+    $('qRes').innerHTML=res.length?res.map(a=>`<div class="row" data-qid="${esc(a.id)}" style="--c:${colorOf(a)}"><span class="ico ${stCls(status(a))}">${ic(iconOf(a))}</span><div class="t"><b>${esc(a.titulo)}</b><small>${a.inicio===a.fin?shY(a.inicio):sh(a.inicio)+' – '+shY(a.fin)} · ${code(a)}</small></div></div>`).join(''):'<p class="note">Sin resultados</p>';
+    s.querySelectorAll('[data-qid]').forEach(r=>r.onclick=()=>{
+      const id=r.dataset.qid,a=todas().find(x=>x.id===id);if(!a)return;
+      closeSheet();S.view='cal';S.sel=a.inicio;const d=P(a.inicio);S.month=new Date(d.getFullYear(),d.getMonth(),1);render();
+      setTimeout(()=>openDetail(id),150);
+    });
+  };
+  $('qIn').oninput=draw;setTimeout(()=>$('qIn').focus(),60);
+}
+$('btnSearch').innerHTML=ic('search');
+$('btnSearch').onclick=openSearch;
 $('btnSide').onclick=()=>{NOSIDE=!NOSIDE;document.body.classList.toggle('noside',NOSIDE);try{localStorage.setItem('tracker-noside',NOSIDE?'1':'0')}catch(e){}setTimeout(setHdr,0)};
 render();
 COL.where('fin','>=',Y(addD(new Date(),-120))).onSnapshot({includeMetadataChanges:true},snap=>{
