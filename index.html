@@ -162,7 +162,7 @@ body.noside .calwrap .side{display:none}
 .bar.cr{border-top-right-radius:0;border-bottom-right-radius:0;margin-right:-2px}
 .bar .wm{position:absolute;right:3px;top:3px;width:11px;height:11px;opacity:.5;pointer-events:none}
 .bar .tx{position:relative}
-.bar .ii{width:10px;height:10px;vertical-align:-1.5px;margin-right:2.5px;display:inline-block}
+.bar .ii{width:1.25em;height:1.25em;vertical-align:-0.2em;margin-right:3px;display:inline-block}
 .cal.wrap .bar{white-space:normal;height:auto;min-height:17px;line-height:1.12;padding:2.5px 4px;text-overflow:clip;overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto;align-self:stretch}
 .cal.wrap .bar .wm{top:3px}
 .more{z-index:2;font-size:9.5px;font-weight:700;color:var(--mut);text-align:center;align-self:center;pointer-events:none}
@@ -174,10 +174,12 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
 .cd{background:color-mix(in srgb,var(--c) 9%,var(--card));color:var(--mut);text-decoration:line-through;text-decoration-thickness:1.5px}
 .cd .wm,.ico.cd svg{opacity:.45}
 .pressing{transform:scale(.94)}
-.cv{background:color-mix(in srgb,var(--c) 26%,var(--card));color:color-mix(in srgb,var(--c) 70%,var(--ink));box-shadow:inset 0 0 0 1.4px color-mix(in srgb,var(--c) 70%,transparent)}
+.cv{background:color-mix(in srgb,var(--c) 26%,var(--card));color:color-mix(in srgb,var(--c) 70%,var(--ink))}
 .bar.hl{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 7px rgba(255,255,255,.18);z-index:3;animation:hlp 1.2s ease-in-out 3}
 @keyframes hlp{50%{box-shadow:0 0 0 12px rgba(255,255,255,.05)}}
-.pdot{position:absolute;right:6px;top:6px;width:9px;height:9px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px var(--card);pointer-events:none}
+.bar.pinned{display:flex;align-items:center}
+.bar.pinned .tx{min-width:0}
+.bar .pline{flex:1 1 auto;height:0;min-width:10px;border-top:2px dashed currentColor;opacity:.85;margin:0 2px 0 6px}
 .dragging,.resizing{opacity:.5}
 .dghost{position:fixed;z-index:90;pointer-events:none;transform:translate(-50%,-50%) scale(.97);box-shadow:0 4px 12px rgba(0,0,0,.14);opacity:.8;white-space:nowrap;overflow:hidden}
 .bar.edge{cursor:ew-resize!important}
@@ -190,6 +192,7 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
 .row:last-of-type{border-bottom:0}
 .ico{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;text-decoration:none!important}
 .ico svg{width:18px;height:18px}
+.tch .ico{width:40px;height:40px;border-radius:13px}.tch .ico svg{width:26px;height:26px}
 .row .t{flex:1;min-width:0}
 .row .t b{display:block;font-size:14.5px;font-weight:700;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .t small{color:var(--mut);font-size:11.5px}
@@ -592,7 +595,7 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.7.0</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.8.0</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnSearch" aria-label="Buscar tareas" title="Buscar tareas"></button>
     <button class="rnd glass" id="btnRefresh" aria-label="Actualizar"></button>
@@ -1168,7 +1171,7 @@ function calView(){
     }
     segs.forEach(({a,c0,c1,l,cl,cr})=>{
       const span=c1-c0+1;
-      h+=`<div class="bar ${barCls(a)} ${cl?'cl':''} ${cr?'cr':''} ${S.hl===a.id?'hl':''}" style="--c:${colorOf(a)};grid-column:${c0+1}/${c1+2};grid-row:${l+2}" data-lp="${esc(a.id)}">${S.wrap?'':span>=2?ic(iconOf(a),'wm'):''}<span class="tx">${S.wrap?ic(iconOf(a),'ii'):''}${esc(a.titulo)}</span>${isPin(a)&&!cr?'<i class="pdot"></i>':''}</div>`;
+      h+=`<div class="bar ${barCls(a)} ${cl?'cl':''} ${cr?'cr':''} ${S.hl===a.id?'hl':''} ${isPin(a)&&!cr?'pinned':''}" style="--c:${colorOf(a)};grid-column:${c0+1}/${c1+2};grid-row:${l+2}" data-lp="${esc(a.id)}">${S.wrap?'':span>=2?ic(iconOf(a),'wm'):''}<span class="tx">${S.wrap?ic(iconOf(a),'ii'):''}${esc(a.titulo)}</span>${isPin(a)&&!cr?'<i class="pline"></i>':''}</div>`;
     });
     hidden.forEach((n,c)=>{if(n)h+=`<div class="more" data-allt style="grid-column:${c+1};grid-row:${used+2}">+${n}</div>`});
     weeks+=h+'</div>';
