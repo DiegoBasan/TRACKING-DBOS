@@ -608,7 +608,7 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.11.0</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.11.1</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnSearch" aria-label="Buscar tareas" title="Buscar tareas"></button>
     <button class="rnd glass" id="btnRefresh" aria-label="Actualizar"></button>
@@ -978,8 +978,26 @@ let POSTS=[],POST_FOCUS=null;
 function postsHTML(){return POSTS.length?POSTS.map((p,i)=>`<div class="post" style="--pc:${p.color||POST_COLORS[0]};transform:rotate(${i%2?'.7':'-.6'}deg)"><textarea data-ptxt="${esc(p.id)}" placeholder="Escribe…">${esc(p.texto||'')}</textarea><div class="pbar"><button data-pcol="${esc(p.id)}" class="pcol" title="Cambiar color"></button><button data-pdel="${esc(p.id)}" title="Borrar">${ic('x')}</button></div></div>`).join(''):'<div class="empty" style="padding:8px 0">Sin post-its</div>'}
 function postitsCard(){return`<div class="card notes" id="postCard"><h2>${ic('note')} Post-its</h2><div id="pgrid" class="pgrid">${postsHTML()}</div><div class="nfoot"><span></span><button class="nadd" id="pAdd">${ic('plus')} Post-it</button></div></div>`}
 function refreshPosts(){const g=$('pgrid');if(!g)return;g.innerHTML=postsHTML();bindPosts();if(POST_FOCUS){const t=g.querySelector(`[data-ptxt="${POST_FOCUS}"]`);POST_FOCUS=null;t?.focus()}}
+/* El post-it crece con el texto */
+const fitPost=t=>{t.style.height='auto';t.style.height=t.scrollHeight+'px'};
+function savePost(t){const v=t.value;const p=POSTS.find(x=>x.id===t.dataset.ptxt);if(p&&p.texto!==v){p.texto=v;POST_COL.doc(t.dataset.ptxt).set({texto:v},{merge:true}).catch(e=>toast('Error: '+e.message))}}
 function bindPosts(){
-  document.querySelectorAll('[data-ptxt]').forEach(t=>t.onblur=()=>{const v=t.value;const p=POSTS.find(x=>x.id===t.dataset.ptxt);if(p&&p.texto!==v){p.texto=v;POST_COL.doc(t.dataset.ptxt).set({texto:v},{merge:true}).catch(e=>toast('Error: '+e.message))}});
+  document.querySelectorAll('[data-ptxt]').forEach(t=>{
+    fitPost(t);
+    t.oninput=()=>fitPost(t);
+    t.onblur=()=>savePost(t);
+    /* Lista: "- " al inicio de línea; Enter continúa la lista, y Enter en un "- " vacío la termina */
+    t.onkeydown=e=>{
+      if(e.key!=='Enter'||e.shiftKey)return;
+      const v=t.value,pos=t.selectionStart,ls=v.lastIndexOf('\n',pos-1)+1,m=v.slice(ls,pos).match(/^(\s*)- (.*)$/);
+      if(!m)return;
+      e.preventDefault();
+      let np;
+      if(m[2].trim()===''){t.value=v.slice(0,ls)+v.slice(pos);np=ls}
+      else{const ins='\n'+m[1]+'- ';t.value=v.slice(0,pos)+ins+v.slice(pos);np=pos+ins.length}
+      t.setSelectionRange(np,np);fitPost(t);savePost(t);
+    };
+  });
   document.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=()=>POST_COL.doc(b.dataset.pdel).delete());
   document.querySelectorAll('[data-pcol]').forEach(b=>b.onclick=()=>{const p=POSTS.find(x=>x.id===b.dataset.pcol);const c=POST_COLORS[(POST_COLORS.indexOf(p?.color||POST_COLORS[0])+1)%POST_COLORS.length];POST_COL.doc(b.dataset.pcol).set({color:c},{merge:true})});
   const pa=$('pAdd');if(pa)pa.onclick=()=>{const id='p'+Date.now().toString(36);POST_FOCUS=id;POSTS.push({id,texto:'',color:POST_COLORS[0]});refreshPosts();POST_COL.doc(id).set({texto:'',color:POST_COLORS[0],creado:Date.now()}).catch(e=>toast('Error: '+e.message))};
