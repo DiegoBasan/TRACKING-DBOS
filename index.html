@@ -118,6 +118,7 @@ header{flex-wrap:wrap}
 #ctoolsHost .mtxt{margin-left:0}
 body.noside .calwrap{display:block}
 body.noside .calwrap .side{display:none}
+@media (max-width:899px){body.noside .calwrap .side{display:block}}
 *{scrollbar-width:none;-ms-overflow-style:none}
 *::-webkit-scrollbar{display:none}
 .mseg{display:flex;background:var(--soft);border-radius:14px;padding:3px}
@@ -608,7 +609,7 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.11.1</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.11.2</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnSearch" aria-label="Buscar tareas" title="Buscar tareas"></button>
     <button class="rnd glass" id="btnRefresh" aria-label="Actualizar"></button>
