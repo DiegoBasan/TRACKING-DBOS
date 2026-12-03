@@ -151,7 +151,7 @@ body.noside .calwrap .side{display:none}
 .wkempty{color:var(--mut2);font-size:13px;padding:6px 4px}
 .mhead .today{padding:0 12px;width:auto!important;border-radius:20px!important;font-size:12px;font-weight:700}
 .cal{background:var(--soft);border-radius:20px;overflow:hidden}
-.dow{display:grid;grid-template-columns:repeat(7,1fr);font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--mut);text-align:center;padding:9px 0 6px}
+.dow{display:grid;grid-template-columns:repeat(7,1fr);font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--mut);text-align:center;padding:9px 0 6px;position:sticky;top:var(--hdrH,0);z-index:15;background:var(--card)}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));column-gap:var(--colGap,2px);row-gap:2px;padding:0 2px 2px}
 .day{grid-row:1/-1;background:var(--card);border-radius:10px;display:flex;justify-content:center;align-items:flex-start;padding-top:5px;font-weight:700;font-size:var(--numFS,13px);color:var(--ink);border:2px solid transparent;min-height:var(--dayH,96px)}
 .day.out{background:color-mix(in srgb,var(--card) 55%,var(--soft));color:var(--mut2)}
@@ -181,7 +181,7 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
 .pressing{transform:scale(.94)}
 .cv{background:color-mix(in srgb,var(--c) 26%,var(--card));color:color-mix(in srgb,var(--c) 70%,var(--ink))}
 .bar.sel{outline:2.5px solid var(--ink);outline-offset:1px}
-.gapln{align-self:center;height:4px;border-radius:2px;background:repeating-linear-gradient(90deg,var(--c) 0 12px,transparent 12px 16px);pointer-events:none;z-index:1;margin:0}
+.gapln{align-self:center;height:2px;border-radius:1px;background:repeating-linear-gradient(90deg,var(--c) 0 10px,transparent 10px 15px);pointer-events:none;z-index:1;margin:0}
 .pm{margin:12px 0 4px}.pm>b{font-size:14px}
 .pg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px;text-align:center}
 .pg i{font-size:11px;color:var(--mut);font-style:normal}
@@ -616,7 +616,7 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.12.2</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.12.3</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnSearch" aria-label="Buscar tareas" title="Buscar tareas"></button>
     <button class="rnd glass" id="btnRefresh" aria-label="Actualizar"></button>
