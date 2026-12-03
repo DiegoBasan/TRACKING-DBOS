@@ -181,7 +181,13 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
 .pressing{transform:scale(.94)}
 .cv{background:color-mix(in srgb,var(--c) 26%,var(--card));color:color-mix(in srgb,var(--c) 70%,var(--ink))}
 .bar.sel{outline:2.5px solid var(--ink);outline-offset:1px}
-.gapln{align-self:center;height:0;border-top:2px dashed var(--c);opacity:.9;pointer-events:none;z-index:1;margin:0 1px}
+.gapln{align-self:center;height:0;border-top:2px dashed var(--c);opacity:.9;pointer-events:none;z-index:1;margin:0}
+.pm{margin:12px 0 4px}.pm>b{font-size:14px}
+.pg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px;text-align:center}
+.pg i{font-size:11px;color:var(--mut);font-style:normal}
+.pg button{height:36px;border-radius:10px;background:var(--soft);font-weight:700;font-size:13px;color:var(--ink)}
+.pg button.on{background:var(--c);color:#fff}
+.pg button:disabled{opacity:.25}
 #selBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 100px);z-index:70;display:none;align-items:center;gap:8px;background:var(--ink);color:var(--inv);padding:8px 10px;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.3);font-size:13px;white-space:nowrap;max-width:94vw}
 #selBar button{padding:6px 10px;border-radius:10px;background:var(--inv);color:var(--ink);font-weight:700}
 #selBar button:disabled{opacity:.4}
@@ -610,7 +616,7 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.12.0</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.12.1</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnSearch" aria-label="Buscar tareas" title="Buscar tareas"></button>
     <button class="rnd glass" id="btnRefresh" aria-label="Actualizar"></button>
@@ -1218,6 +1224,31 @@ function piezasSemana(a,wsS,weS){
   pausasOf(a).forEach(p=>{out=out.flatMap(q=>{if(p.e<q.s||p.s>q.e)return[q];const r=[];if(p.s>q.s)r.push({s:q.s,e:prev(p.s)});if(p.e<q.e)r.push({s:next(p.e),e:q.e});return r})});
   return out.filter(q=>q.s<=q.e);
 }
+/* Selector de pausas tipo mini calendario: tocas los días sin avance dentro de la tarea */
+function pausaDias(a){const out=new Set();pausasOf(a).forEach(p=>{let d=P(p.s);const e=P(p.e);for(let k=0;k<400&&d<=e;k++){out.add(Y(d));d=addD(d,1)}});return out}
+function openPausas(a,id){
+  const sel=pausaDias(a),ini=P(a.inicio),fin=P(a.fin);
+  const months=[];let mo=new Date(ini.getFullYear(),ini.getMonth(),1);const last=new Date(fin.getFullYear(),fin.getMonth(),1);
+  while(mo<=last&&months.length<12){months.push(mo);mo=new Date(mo.getFullYear(),mo.getMonth()+1,1)}
+  const grids=months.map(m=>{
+    const n=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
+    let cells='';for(let i=0;i<m.getDay();i++)cells+='<span></span>';
+    for(let d=1;d<=n;d++){const ds=Y(new Date(m.getFullYear(),m.getMonth(),d)),inR=ds>=a.inicio&&ds<=a.fin;
+      cells+=`<button data-dd="${ds}" class="${sel.has(ds)?'on':''}" ${inR?'':'disabled'}>${d}</button>`}
+    return`<div class="pm"><b>${MES[m.getMonth()]} ${m.getFullYear()}</b><div class="pg">${['D','L','M','M','J','V','S'].map(x=>`<i>${x}</i>`).join('')}${cells}</div></div>`;
+  }).join('');
+  openSheet(`<div style="--c:${colorOf(a)}">
+    <div class="shead"><button class="rnd" data-pback>${ic('back')}</button><h3>Pausas</h3><span style="width:40px"></span></div>
+    <p class="note">Toca los días en que la tarea no avanza. Los huecos se pintan con línea discontinua.</p>
+    ${grids}
+    <button class="big" data-psave>Guardar pausas</button></div>`);
+  const root=$('sheet');
+  root.querySelectorAll('[data-dd]').forEach(b=>b.onclick=()=>{const d=b.dataset.dd;if(sel.has(d)){sel.delete(d);b.classList.remove('on')}else{sel.add(d);b.classList.add('on')}});
+  root.querySelector('[data-pback]').onclick=()=>openDetail(id);
+  root.querySelector('[data-psave]').onclick=()=>{
+    const rs=[];[...sel].sort().forEach(d=>{const r=rs[rs.length-1];if(r&&Y(addD(P(r.e),1))===d)r.e=d;else rs.push({s:d,e:d})});
+    saveAct({...a,pausas:rs.map(r=>r.s+'|'+r.e).join(';')},stOf(a.id),id,true)};
+}
 function calView(){
   if(S.cmode==='sem')return weekView();
   if(S.cmode==='foco')return focoView();
@@ -1615,11 +1646,7 @@ function openDetail(id){
   const tg=sh_.querySelector('[data-toggle]');if(tg)tg.onclick=()=>setState(a,s==='Completada'?'Pendiente':s==='Pendiente'?'En curso':'Completada',id);
   const dPin=sh_.querySelector('#dPin');if(dPin)dPin.onchange=()=>{if(srcOf(a)==='mine')saveAct({...a,pin:dPin.checked?'1':''},stOf(a.id),id,true);else{setPinLocal(id,dPin.checked);render()}};
   const dAl=sh_.querySelector('#dAl');if(dAl)dAl.onchange=()=>saveAct({...a,alarma:dAl.checked?'1':''},stOf(a.id),id,true);
-  const dPa=sh_.querySelector('[data-pausa]');if(dPa)dPa.onclick=()=>{
-    const txt=prompt('Pausas: inicio y fin, AAAA-MM-DD AAAA-MM-DD (varias separadas por coma). Vacío = quitar.',pausasOf(a).map(p=>p.s+' '+p.e).join(', '));
-    if(txt===null)return;
-    const v=txt.split(/[,;\n]+/).map(x=>x.trim().split(/\s+/)).filter(x=>x[0]).map(([s,e])=>s+'|'+(e||s)).join(';');
-    saveAct({...a,pausas:v},stOf(a.id),id,true)};
+  const dPa=sh_.querySelector('[data-pausa]');if(dPa)dPa.onclick=()=>openPausas(a,id);
   const del=sh_.querySelector('[data-del]');
   del.onclick=()=>{
     if(!del.classList.contains('arm')){del.classList.add('arm');del.innerHTML=ic('trash')+' ¿Seguro? Toca otra vez';setTimeout(()=>{if(del.isConnected){del.classList.remove('arm');del.innerHTML=ic('trash')+' Eliminar'}},3000);return}
