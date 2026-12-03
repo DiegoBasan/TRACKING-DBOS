@@ -616,7 +616,7 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.12.4</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.12.5</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnSearch" aria-label="Buscar tareas" title="Buscar tareas"></button>
     <button class="rnd glass" id="btnRefresh" aria-label="Actualizar"></button>
@@ -1368,7 +1368,8 @@ function rowHTML(a,grip){
    ========================================================= */
 function listView(){
   const q=S.q.trim().toLowerCase();
-  let L=ACTS.filter(a=>!q||(a.titulo+' '+a.notas+' '+CATS[catOf(a)].n).toLowerCase().includes(q));
+  /* Las de Elia que se repiten cada semana (p. ej. "lunes de novios") no salen en la lista; sí siguen en el calendario */
+  let L=ACTS.filter(a=>!(a.fuente==='elia'&&a.eRepeat==='semanal')&&(!q||(a.titulo+' '+a.notas+' '+CATS[catOf(a)].n).toLowerCase().includes(q)));
   /* Por defecto: desde el lunes de la semana pasada en adelante. Al buscar, muestra todo */
   if(!q){const t=P(TODAY),lun=addD(t,-((t.getDay()+6)%7)-7),desde=Y(lun);L=L.filter(a=>a.fin>=desde)}
   const f=S.filter;
