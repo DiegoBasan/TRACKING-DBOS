@@ -117,11 +117,14 @@ function eliaDetail(a) {
     </div></div>
     <div class="tg"><div>Pin<small>Cambia el icono de la tarea por un pin</small></div><label class="sw"><input type="checkbox" id="ePin" ${isPin(a) ? 'checked' : ''}><i></i></label></div>
     <div class="tg"><div>Alarma<small>Solo se ve en tu tracker</small></div><label class="sw"><input type="checkbox" id="eAl" ${a.alarma === '1' ? 'checked' : ''}><i></i></label></div>
+    <div class="tg"><div>Pausas<small>Solo se ve en tu tracker</small></div><button class="mtxt" data-pausa>Editar</button></div>
     <a class="nlink" href="https://eliaflores.github.io/Personal/planes/" target="_blank" rel="noopener"><span class="nbadge eb">E</span> Abrir en Nuestros Planes ${ic('ext')}</a>
     ${a.eKind === 'pendiente' ? `<button class="big ${a.estado === 'Completada' ? 'ghost' : ''}" data-ehecho>${ic('check')} ${a.estado === 'Completada' ? 'Marcar como pendiente' : 'Marcar como hecho'}</button>` : ''}
     <p class="note">Para editar o borrar, ábrelo en Nuestros Planes.</p></div>`);
   const sh_ = document.getElementById('sheet');
   sh_.querySelector('[data-close]').onclick = closeSheet;
+  const ePa = sh_.querySelector('[data-pausa]');
+  if (ePa) ePa.onclick = () => openPausas(a, a.id);
   const ePin = sh_.querySelector('#ePin');
   if (ePin) ePin.onchange = () => { setPinLocal(a.id, ePin.checked); render() };
   const eAl = sh_.querySelector('#eAl');
