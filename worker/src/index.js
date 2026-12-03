@@ -479,6 +479,14 @@ export default {
     try {
       if (u.pathname === '/notion' && req.method === 'POST') { await webhook(env, await req.json().catch(() => ({}))); return new Response('ok') }
       if (u.pathname === '/notion-ahora') return json({ ok: true, ...(await notionDesde(env, new Date(Date.now() - 2 * 864e5).toISOString())) });
+      if (u.pathname === '/pendientes-semana') {   // pendientes de esta semana (lunes a domingo, hora de Chihuahua), protegido con clave secreta PENDIENTES_KEY
+        if (!env.PENDIENTES_KEY || req.headers.get('Authorization') !== 'Bearer ' + env.PENDIENTES_KEY) return json({ error: 'no autorizado' }, 401);
+        const hoyS = hoy(), dow = new Date(hoyS + 'T12:00:00Z').getUTCDay(), lun = addDays(hoyS, dow === 0 ? -6 : 1 - dow), dom = addDays(lun, 6);
+        const db = new DB(env);
+        const acts = await db.query({ col: 'actividades', where: [['fin', '>=', lun], ['inicio', '<=', dom]] });
+        const pend = acts.filter(a => a.estado !== 'Completada').sort((x, y) => (x.inicio || '').localeCompare(y.inicio || '')).map(a => ({ titulo: a.titulo || '', inicio: a.inicio || '', fin: a.fin || '', estado: a.estado || '' }));
+        return json({ desde: lun, hasta: dom, total: pend.length, pendientes: pend });
+      }
       if (u.pathname === '/widget') {   // datos para los widgets de Scriptable, con caché de 10 min (1 lectura por tarea cada 10 min, sin importar cuántos widgets)
         const key = new Request('https://cache.tracking-dbos/widget-v1');
         const hit = await caches.default.match(key);
