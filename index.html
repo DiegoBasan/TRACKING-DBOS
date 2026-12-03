@@ -181,6 +181,7 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
 .pressing{transform:scale(.94)}
 .cv{background:color-mix(in srgb,var(--c) 26%,var(--card));color:color-mix(in srgb,var(--c) 70%,var(--ink))}
 .bar.sel{outline:2.5px solid var(--ink);outline-offset:1px}
+.gapln{align-self:center;height:0;border-top:2px dashed var(--c);opacity:.9;pointer-events:none;z-index:1;margin:0 1px}
 #selBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 100px);z-index:70;display:none;align-items:center;gap:8px;background:var(--ink);color:var(--inv);padding:8px 10px;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.3);font-size:13px;white-space:nowrap;max-width:94vw}
 #selBar button{padding:6px 10px;border-radius:10px;background:var(--inv);color:var(--ink);font-weight:700}
 #selBar button:disabled{opacity:.4}
@@ -609,7 +610,7 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.11.2</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.12.0</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnSearch" aria-label="Buscar tareas" title="Buscar tareas"></button>
     <button class="rnd glass" id="btnRefresh" aria-label="Actualizar"></button>
@@ -834,7 +835,7 @@ const ROOT=db.collection('tracking-dbos').doc('app');
 const COL=ROOT.collection('actividades');
 const DEV=ROOT.collection('dispositivos');
 const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
-const FIELDS=['id','titulo','inicio','fin','estado','tipo','notas','categoria','icono','orden','fuente','notionUrl','notionStatus','notionId','alarma','pin'];
+const FIELDS=['id','titulo','inicio','fin','estado','tipo','notas','categoria','icono','orden','fuente','notionUrl','notionStatus','notionId','alarma','pin','pausas'];
 
 /* =========================================================
    ESTADO
@@ -1208,6 +1209,15 @@ function stepper(a,inter){
 /* =========================================================
    CALENDARIO
    ========================================================= */
+/* Pausas: días en que la tarea no avanza. Formato "AAAA-MM-DD|AAAA-MM-DD;..." En el calendario la barra se corta y se une con línea discontinua */
+function pausasOf(a){return (a.pausas||'').split(';').filter(Boolean).map(x=>{const[s,e]=x.split('|');return{s,e:e||s}}).filter(p=>p.s&&p.e>=p.s).sort((x,y)=>x.s<y.s?-1:1)}
+function piezasSemana(a,wsS,weS){
+  const ini=a.inicio>wsS?a.inicio:wsS,fin=a.fin<weS?a.fin:weS;
+  const prev=s=>Y(addD(P(s),-1)),next=s=>Y(addD(P(s),1));
+  let out=[{s:ini,e:fin}];
+  pausasOf(a).forEach(p=>{out=out.flatMap(q=>{if(p.e<q.s||p.s>q.e)return[q];const r=[];if(p.s>q.s)r.push({s:q.s,e:prev(p.s)});if(p.e<q.e)r.push({s:next(p.e),e:q.e});return r})});
+  return out.filter(q=>q.s<=q.e);
+}
 function calView(){
   if(S.cmode==='sem')return weekView();
   if(S.cmode==='foco')return focoView();
@@ -1222,11 +1232,15 @@ function calView(){
     const wsS=Y(ws),weS=Y(addD(ws,6));
     const ev=ACTS.filter(a=>a.inicio&&a.inicio<=weS&&a.fin>=wsS)
       .sort(byOrderCal);
-    const lanes=[],segs=[],MAXL=999,hidden=Array(7).fill(0);
+    const lanes=[],segs=[],gaps=[],MAXL=999,hidden=Array(7).fill(0);
     ev.forEach(a=>{
       const c0=Math.max(0,dd(wsS,a.inicio)),c1=Math.min(6,dd(wsS,a.fin));
       let l=lanes.findIndex(e=>e<c0);if(l<0){l=lanes.length;lanes.push(-1)}lanes[l]=c1;
-      if(l<MAXL)segs.push({a,c0,c1,l,cl:a.inicio<wsS,cr:a.fin>weS});
+      if(l<MAXL){
+        const pz=pausasOf(a).length?piezasSemana(a,wsS,weS):[{s:a.inicio>wsS?a.inicio:wsS,e:a.fin<weS?a.fin:weS}];
+        pz.forEach(q=>segs.push({a,c0:Math.max(0,dd(wsS,q.s)),c1:Math.min(6,dd(wsS,q.e)),l,cl:q.s===wsS&&a.inicio<wsS,cr:q.e===weS&&a.fin>weS}));
+        pausasOf(a).forEach(p=>{if(p.s<=a.inicio||p.e>=a.fin)return;const s=p.s>wsS?p.s:wsS,e=p.e<weS?p.e:weS;if(s>e)return;gaps.push({a,c0:dd(wsS,s),c1:dd(wsS,e),l})});
+      }
       else for(let c=c0;c<=c1;c++)hidden[c]++;
     });
     const used=Math.min(lanes.length,MAXL),hasMore=hidden.some(Boolean),rows=Math.max(2,used+(hasMore?1:0));
@@ -1239,6 +1253,7 @@ function calView(){
       const span=c1-c0+1;
       h+=`<div class="bar ${barCls(a)} ${cl?'cl':''} ${cr?'cr':''} ${S.hl===a.id?'hl':''} ${SEL.has(a.id)?'sel':''}" style="--c:${colorOf(a)};grid-column:${c0+1}/${c1+2};grid-row:${l+2}" data-lp="${esc(a.id)}">${S.wrap?'':span>=2?ic(iconOf(a),'wm'):''}<span class="tx">${S.wrap?ic(isPin(a)?'pin':iconOf(a),'ii'):''}${esc(a.titulo)}</span></div>`;
     });
+    gaps.forEach(({a,c0,c1,l})=>{h+=`<div class="gapln" style="--c:${colorOf(a)};grid-column:${c0+1}/${c1+2};grid-row:${l+2}"></div>`});
     hidden.forEach((n,c)=>{if(n)h+=`<div class="more" data-allt style="grid-column:${c+1};grid-row:${used+2}">+${n}</div>`});
     weeks+=h+'</div>';
   }
@@ -1570,6 +1585,7 @@ function openDetail(id){
     ${big}
     <div class="tg"><div>Pin<small>Cambia el icono de la tarea por un pin</small></div><label class="sw"><input type="checkbox" id="dPin" ${isPin(a)?'checked':''}><i></i></label></div>
     ${srcOf(a)==='mine'?`<div class="tg"><div>Alarma<small>La tarea se pone en rojo</small></div><label class="sw"><input type="checkbox" id="dAl" ${a.alarma==='1'?'checked':''}><i></i></label></div>`:''}
+    ${srcOf(a)==='mine'?`<div class="tg"><div>Pausas<small>${pausasOf(a).length?pausasOf(a).map(p=>p.s===p.e?sh(p.s):sh(p.s)+' – '+sh(p.e)).join(', '):'Sin pausas (días sin avance)'}</small></div><button class="mtxt" data-pausa>Editar</button></div>`:''}
     <div class="dcard"><div class="h">${ic('info')} Detalles de la actividad</div><div class="in">
       <div class="kv"><span>Categoría</span><b><i class="dt"></i>${cat.n}</b></div>
       <div class="kv"><span>Fechas</span><b>${a.inicio===a.fin?shY(a.inicio):sh(a.inicio)+' – '+shY(a.fin)}</b></div>
@@ -1599,6 +1615,11 @@ function openDetail(id){
   const tg=sh_.querySelector('[data-toggle]');if(tg)tg.onclick=()=>setState(a,s==='Completada'?'Pendiente':s==='Pendiente'?'En curso':'Completada',id);
   const dPin=sh_.querySelector('#dPin');if(dPin)dPin.onchange=()=>{if(srcOf(a)==='mine')saveAct({...a,pin:dPin.checked?'1':''},stOf(a.id),id,true);else{setPinLocal(id,dPin.checked);render()}};
   const dAl=sh_.querySelector('#dAl');if(dAl)dAl.onchange=()=>saveAct({...a,alarma:dAl.checked?'1':''},stOf(a.id),id,true);
+  const dPa=sh_.querySelector('[data-pausa]');if(dPa)dPa.onclick=()=>{
+    const txt=prompt('Pausas: inicio y fin, AAAA-MM-DD AAAA-MM-DD (varias separadas por coma). Vacío = quitar.',pausasOf(a).map(p=>p.s+' '+p.e).join(', '));
+    if(txt===null)return;
+    const v=txt.split(/[,;\n]+/).map(x=>x.trim().split(/\s+/)).filter(x=>x[0]).map(([s,e])=>s+'|'+(e||s)).join(';');
+    saveAct({...a,pausas:v},stOf(a.id),id,true)};
   const del=sh_.querySelector('[data-del]');
   del.onclick=()=>{
     if(!del.classList.contains('arm')){del.classList.add('arm');del.innerHTML=ic('trash')+' ¿Seguro? Toca otra vez';setTimeout(()=>{if(del.isConnected){del.classList.remove('arm');del.innerHTML=ic('trash')+' Eliminar'}},3000);return}
