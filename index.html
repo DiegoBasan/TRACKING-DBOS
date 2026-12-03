@@ -616,7 +616,7 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.12.3</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.12.4</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnSearch" aria-label="Buscar tareas" title="Buscar tareas"></button>
     <button class="rnd glass" id="btnRefresh" aria-label="Actualizar"></button>
@@ -1369,6 +1369,8 @@ function rowHTML(a,grip){
 function listView(){
   const q=S.q.trim().toLowerCase();
   let L=ACTS.filter(a=>!q||(a.titulo+' '+a.notas+' '+CATS[catOf(a)].n).toLowerCase().includes(q));
+  /* Por defecto: desde el lunes de la semana pasada en adelante. Al buscar, muestra todo */
+  if(!q){const t=P(TODAY),lun=addD(t,-((t.getDay()+6)%7)-7),desde=Y(lun);L=L.filter(a=>a.fin>=desde)}
   const f=S.filter;
   if(f==='pend')L=L.filter(a=>status(a)==='Pendiente');
   if(f==='prog')L=L.filter(a=>status(a)==='En curso');
@@ -1376,7 +1378,9 @@ function listView(){
   if(f==='trk')L=L.filter(isTrk);
   if(f==='late')L=L.filter(late);
   if(CATS[f])L=L.filter(a=>catOf(a)===f);
-  L.sort((a,b)=>a.fin.localeCompare(b.fin)||a.inicio.localeCompare(b.inicio));
+  /* Orden cronológico por día y, dentro de cada día, por prioridad: alarma > pin > en curso > pendiente > resto */
+  const rank=a=>a.alarma==='1'?0:isPin(a)?1:status(a)==='En curso'?2:status(a)==='Pendiente'?3:4;
+  L.sort((a,b)=>a.inicio.localeCompare(b.inicio)||rank(a)-rank(b)||a.titulo.localeCompare(b.titulo));
   const open=L.filter(a=>status(a)!=='Completada'),closed=L.filter(a=>status(a)==='Completada');
   const trk=open.filter(isTrk),simple=open.filter(a=>!isTrk(a));
   const used=[...new Set(ACTS.map(catOf))];
@@ -1938,7 +1942,7 @@ $('btnRefresh').onclick=async()=>{
   catch(e){toast('No se pudo actualizar: '+e.message)}
   b.disabled=false;b.style.opacity=1;b.classList.remove('girando')};
 setSync('busy');
-const HDR=document.querySelector('header');const setHdr=()=>document.documentElement.style.setProperty('--hdrH',HDR.offsetHeight+'px');setHdr();addEventListener('resize',setHdr);
+const HDR=document.querySelector('header');const setHdr=()=>document.documentElement.style.setProperty('--hdrH',HDR.offsetHeight+'px');setHdr();addEventListener('resize',setHdr);if(window.ResizeObserver)new ResizeObserver(setHdr).observe(HDR);
 let NOSIDE=false;try{NOSIDE=localStorage.getItem('tracker-noside')==='1'}catch(e){}
 document.body.classList.toggle('noside',NOSIDE);
 $('btnSide').innerHTML=ic('sidebar');
