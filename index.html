@@ -621,7 +621,7 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.13.0</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.13.1</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnSearch" aria-label="Buscar tareas" title="Buscar tareas"></button>
     <button class="rnd glass" id="btnRefresh" aria-label="Actualizar"></button>
@@ -1952,7 +1952,7 @@ function openSettings(){
   const hours=Array.from({length:17},(_,i)=>i+5);
   openSheet(`
     <div class="shead"><button class="rnd" data-close>${ic('x')}</button><h3>Ajustes</h3><span style="width:40px"></span></div>
-    <button class="mtxt" id="btnRegalos" style="margin:0 0 10px;align-self:flex-start">Ideas de regalo</button>
+    <button class="big" id="btnRegalos" style="margin:0 0 12px">Ideas de regalo</button>
     <span class="flbl">Apariencia</span>
     <div class="seg">${[['auto','auto','Auto'],['light','sun','Claro'],['dark','moon','Oscuro']].map(([k,i,t])=>`<button data-th="${k}" class="${THEME===k?'on':''}">${ic(i)} ${t}</button>`).join('')}</div>
     <div class="dcard" style="margin-bottom:12px"><div class="h">${ic('cal')} Calendario</div><div class="in" style="padding:4px 14px">
