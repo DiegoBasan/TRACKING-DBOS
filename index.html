@@ -150,7 +150,7 @@ body.noside .calwrap .side{display:none}
 .wki small{font-size:10.5px;font-weight:700;opacity:.75;white-space:nowrap;flex:none}
 .wkempty{color:var(--mut2);font-size:13px;padding:6px 4px}
 .mhead .today{padding:0 12px;width:auto!important;border-radius:20px!important;font-size:12px;font-weight:700}
-.cal{background:var(--soft);border-radius:20px;overflow:hidden}
+.cal{background:var(--soft);border-radius:20px;overflow:clip}
 .dow{display:grid;grid-template-columns:repeat(7,1fr);font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--mut);text-align:center;padding:9px 0 6px;position:sticky;top:var(--hdrH,0);z-index:15;background:var(--card)}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));column-gap:var(--colGap,2px);row-gap:2px;padding:0 2px 2px}
 .day{grid-row:1/-1;background:var(--card);border-radius:10px;display:flex;justify-content:center;align-items:flex-start;padding-top:5px;font-weight:700;font-size:var(--numFS,13px);color:var(--ink);border:2px solid transparent;min-height:var(--dayH,96px)}
@@ -181,7 +181,9 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
 .pressing{transform:scale(.94)}
 .cv{background:color-mix(in srgb,var(--c) 26%,var(--card));color:color-mix(in srgb,var(--c) 70%,var(--ink))}
 .bar.sel{outline:2.5px solid var(--ink);outline-offset:1px}
-.gapln{align-self:center;height:2px;border-radius:1px;background:repeating-linear-gradient(90deg,var(--c) 0 10px,transparent 10px 15px);pointer-events:none;z-index:1;margin:0}
+.gapln{align-self:center;height:2px;border-radius:1px;background:repeating-linear-gradient(90deg,var(--c) 0 8px,transparent 8px 13px);-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);pointer-events:none;z-index:1;margin:0}
+/* Texto de las tareas: un solo tamaño y peso en todas las vistas */
+.cal .bar,.cal .bar .tx{font-size:var(--barFS,14.5px)!important;font-weight:700!important;line-height:1.2}
 .pm{margin:12px 0 4px}.pm>b{font-size:14px}
 .pg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px;text-align:center}
 .pg i{font-size:11px;color:var(--mut);font-style:normal}
@@ -235,7 +237,10 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
 /* Notas rápidas */
 .notes h2{margin:2px 2px 0;font-size:18px;font-weight:800;letter-spacing:-.3px;display:flex;align-items:center;gap:8px}
 .notes .sub{margin:2px 2px 8px;color:var(--mut);font-size:12px}
-.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:6px;align-items:start}
+.paud{padding:2px 0 4px}.paud audio{width:100%;height:30px}.paud small{display:block;font-size:12px;line-height:1.3;color:#374151;margin-top:2px}
+.pmic{width:22px;height:22px;display:grid;place-items:center;color:#374151;opacity:.7;border-radius:50%}
+.pmic.rec{background:#dc2626;color:#fff;opacity:1;animation:hlp 1s ease-in-out infinite}
 .post{background:var(--pc);border-radius:6px;padding:8px 8px 4px;box-shadow:0 3px 8px rgba(0,0,0,.2);color:#1f2937}
 .post textarea{width:100%;min-height:74px;border:0;background:transparent;font:inherit;font-size:13px;line-height:1.3;resize:none;outline:0;color:#1f2937;display:block}
 .post .pbar{display:flex;justify-content:space-between;align-items:center}
@@ -616,7 +621,7 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.12.5</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.13.0</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnSearch" aria-label="Buscar tareas" title="Buscar tareas"></button>
     <button class="rnd glass" id="btnRefresh" aria-label="Actualizar"></button>
@@ -851,7 +856,7 @@ const FIELDS=['id','titulo','inicio','fin','estado','tipo','notas','categoria','
    ========================================================= */
 let ACTS=[],STAGES=[];
 const S={view:'cal',month:new Date(P(TODAY).getFullYear(),P(TODAY).getMonth(),1),sel:TODAY,filter:'all',q:''};
-try{const v=localStorage.getItem('tracker-view');if(v==='cal'||v==='list'||v==='rut')S.view=v;S.wrap=true;S.nmode=localStorage.getItem('tracker-nmode')||'hoy';S.cmode=localStorage.getItem('tracker-cmode')||'mes'}catch(e){}
+try{const v=localStorage.getItem('tracker-view');if(v==='cal'||v==='list'||v==='rut')S.view=v;S.wrap=true;S.nmode=localStorage.getItem('tracker-nmode')||'hoy';S.cmode=localStorage.getItem('tracker-cmode')||'mes';S.jump=S.cmode==='full'}catch(e){}
 S.nmode=S.nmode||'hoy';S.cmode=S.cmode||'mes';
 S.allt=true;
 S.hide=new Set();try{S.hide=new Set(JSON.parse(localStorage.getItem('tracker-hide')||'[]'))}catch(e){}
@@ -986,7 +991,34 @@ function notesCard(){
 /* Post-its: tarjetas de colores que se escriben y se mueven (se guardan en la nube) */
 const POST_COL=ROOT.collection('postits'),POST_COLORS=['#fde68a','#bbf7d0','#bfdbfe','#fbcfe8','#fed7aa'];
 let POSTS=[],POST_FOCUS=null;
-function postsHTML(){return POSTS.length?POSTS.map((p,i)=>`<div class="post" style="--pc:${p.color||POST_COLORS[0]};transform:rotate(${i%2?'.7':'-.6'}deg)"><textarea data-ptxt="${esc(p.id)}" placeholder="Escribe…">${esc(p.texto||'')}</textarea><div class="pbar"><button data-pcol="${esc(p.id)}" class="pcol" title="Cambiar color"></button><button data-pdel="${esc(p.id)}" title="Borrar">${ic('x')}</button></div></div>`).join(''):'<div class="empty" style="padding:8px 0">Sin post-its</div>'}
+const MIC_SVG='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+function postsHTML(){return POSTS.length?POSTS.map((p,i)=>{const rec=PREC&&PREC.id===p.id;return`<div class="post" style="--pc:${p.color||POST_COLORS[0]};transform:rotate(${i%2?'.7':'-.6'}deg)"><textarea data-ptxt="${esc(p.id)}" placeholder="Escribe…">${esc(p.texto||'')}</textarea>${p.audio?`<div class="paud"><audio controls preload="none" src="${p.audio}"></audio>${p.transcripcion?`<small>${esc(p.transcripcion)}</small>`:''}</div>`:''}<div class="pbar"><button data-prec="${esc(p.id)}" class="pmic ${rec?'rec':''}" title="${rec?'Detener':'Nota de voz'}">${rec?'■':MIC_SVG}</button><button data-pcol="${esc(p.id)}" class="pcol" title="Cambiar color"></button><button data-pdel="${esc(p.id)}" title="Borrar">${ic('x')}</button></div></div>`}).join(''):'<div class="empty" style="padding:8px 0">Sin post-its</div>'}
+/* Nota de voz: graba audio (se guarda en la tarjeta) y, si el navegador lo soporta, transcribe mientras grabas */
+let PREC=null;
+function toggleRec(id){
+  if(PREC){PREC.mr.stop();return}
+  navigator.mediaDevices?.getUserMedia({audio:true}).then(stream=>{
+    const chunks=[],mr=new MediaRecorder(stream);let txt='';
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
+    if(SR){rec=new SR();rec.lang='es-MX';rec.continuous=true;rec.interimResults=false;
+      rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)txt+=e.results[i][0].transcript.trim()+' '};
+      rec.onend=()=>{if(PREC&&PREC.mr.state!=='inactive')try{rec.start()}catch(_){}};
+      try{rec.start()}catch(_){}}
+    mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    mr.onstop=()=>{
+      stream.getTracks().forEach(t=>t.stop());PREC=null;
+      if(rec){rec.onend=null;try{rec.stop()}catch(_){}}
+      const fr=new FileReader();
+      fr.onload=()=>{const audio=fr.result;
+        if(audio.length>900000){toast('Nota muy larga, graba algo más corto');refreshPosts();return}
+        POST_COL.doc(id).set({audio,transcripcion:txt.trim()},{merge:true}).catch(e=>toast('Error: '+e.message));
+        refreshPosts()};
+      fr.readAsDataURL(new Blob(chunks,{type:mr.mimeType||'audio/webm'}));
+    };
+    mr.start();PREC={mr,id};refreshPosts();
+    setTimeout(()=>{if(PREC&&PREC.mr===mr&&mr.state==='recording')mr.stop()},60000);
+  }).catch(()=>toast('Sin permiso de micrófono'));
+}
 function postitsCard(){return`<div class="card notes" id="postCard"><h2>${ic('note')} Post-its</h2><div id="pgrid" class="pgrid">${postsHTML()}</div><div class="nfoot"><span></span><button class="nadd" id="pAdd">${ic('plus')} Post-it</button></div></div>`}
 function refreshPosts(){const g=$('pgrid');if(!g)return;g.innerHTML=postsHTML();bindPosts();if(POST_FOCUS){const t=g.querySelector(`[data-ptxt="${POST_FOCUS}"]`);POST_FOCUS=null;t?.focus()}}
 /* El post-it crece con el texto */
@@ -1010,6 +1042,7 @@ function bindPosts(){
     };
   });
   document.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=()=>POST_COL.doc(b.dataset.pdel).delete());
+  document.querySelectorAll('[data-prec]').forEach(b=>b.onclick=()=>toggleRec(b.dataset.prec));
   document.querySelectorAll('[data-pcol]').forEach(b=>b.onclick=()=>{const p=POSTS.find(x=>x.id===b.dataset.pcol);const c=POST_COLORS[(POST_COLORS.indexOf(p?.color||POST_COLORS[0])+1)%POST_COLORS.length];POST_COL.doc(b.dataset.pcol).set({color:c},{merge:true})});
   const pa=$('pAdd');if(pa)pa.onclick=()=>{const id='p'+Date.now().toString(36);POST_FOCUS=id;POSTS.push({id,texto:'',color:POST_COLORS[0]});refreshPosts();POST_COL.doc(id).set({texto:'',color:POST_COLORS[0],creado:Date.now()}).catch(e=>toast('Error: '+e.message))};
 }
@@ -1227,6 +1260,64 @@ function piezasSemana(a,wsS,weS){
   pausasOf(a).forEach(p=>{out=out.flatMap(q=>{if(p.e<q.s||p.s>q.e)return[q];const r=[];if(p.s>q.s)r.push({s:q.s,e:prev(p.s)});if(p.e<q.e)r.push({s:next(p.e),e:q.e});return r})});
   return out.filter(q=>q.s<=q.e);
 }
+/* Ideas de regalo: sección oculta, con contraseña sencilla (no es seguridad real). Se guarda en la nube */
+const REG_COL=ROOT.collection('regalos');
+let REGS=[],REG_OK=false,REG_UNSUB=null,REG_OPEN=false;
+const regPass=()=>{try{return localStorage.getItem('tracker-regpass')||'3'}catch(e){return'3'}};
+function openRegalosGate(){
+  if(REG_OK)return openRegalos();
+  openSheet(`<div><div class="shead"><button class="rnd" data-close>${ic('x')}</button><h3>Ideas de regalo</h3><span style="width:40px"></span></div>
+    <span class="flbl">Contraseña</span><input id="regPw" type="password" inputmode="numeric" style="width:100%;padding:12px;border-radius:12px;border:1px solid var(--soft2);background:var(--card);color:var(--ink);font:inherit">
+    <button class="big" id="regEntrar" style="margin-top:12px">Entrar</button></div>`);
+  const pw=$('sheet').querySelector('#regPw');
+  const entrar=()=>{if(pw.value===regPass()){REG_OK=true;openRegalos()}else{toast('Contraseña incorrecta');pw.value=''}};
+  $('sheet').querySelector('#regEntrar').onclick=entrar;pw.onkeydown=e=>{if(e.key==='Enter')entrar()};
+  pw.focus();
+}
+function comprimirFoto(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const k=Math.min(1,480/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.7))};img.onerror=rej;img.src=URL.createObjectURL(file)})}
+function regHTML(){
+  const lista=[...REGS].sort((a,b)=>(a.hecho?1:0)-(b.hecho?1:0)||(a.creado||0)-(b.creado||0));
+  return lista.length?lista.map(r=>`<div class="scard" style="display:flex;gap:10px;align-items:flex-start;padding:10px;margin-bottom:8px;border-radius:14px;background:var(--card)">
+    <button data-rhecho="${esc(r.id)}" style="width:22px;height:22px;flex:none;border-radius:50%;border:2px solid var(--mut);background:${r.hecho?'var(--mut)':'transparent'};color:#fff;margin-top:2px">${r.hecho?'✓':''}</button>
+    <div style="flex:1;min-width:0;${r.hecho?'opacity:.55;text-decoration:line-through':''}">
+      <b style="font-size:15px">${esc(r.titulo||'')}</b>
+      ${r.nota?`<div style="font-size:12.5px;color:var(--mut)">${esc(r.nota)}</div>`:''}
+      ${r.link?`<a href="${esc(r.link)}" target="_blank" rel="noopener" style="font-size:12.5px">Ver producto ${ic('ext')}</a>`:''}
+      ${r.foto?`<img src="${r.foto}" alt="" style="display:block;margin-top:6px;max-width:100%;max-height:160px;border-radius:10px">`:''}
+    </div>
+    <button data-rdel="${esc(r.id)}" title="Borrar" style="flex:none">${ic('x')}</button></div>`).join(''):'<div class="empty" style="padding:8px 0">Aún no hay ideas</div>';
+}
+function openRegalos(){
+  REG_OPEN=true;
+  if(!REG_UNSUB)REG_UNSUB=REG_COL.orderBy('creado').onSnapshot(q=>{REGS=q.docs.map(d=>({id:d.id,...d.data()}));if(REG_OPEN&&$('regList'))refreshRegalos()},()=>{});
+  openSheet(`<div>
+    <div class="shead"><button class="rnd" data-close>${ic('x')}</button><h3>Ideas de regalo</h3><button class="rnd" id="regPass" title="Cambiar contraseña">${ic('edit')}</button></div>
+    <div id="regList">${regHTML()}</div>
+    <span class="flbl">Nueva idea</span>
+    <input id="rTit" placeholder="Qué regalo" style="width:100%;padding:10px;border-radius:12px;border:1px solid var(--soft2);background:var(--card);color:var(--ink);font:inherit;margin-bottom:6px">
+    <input id="rNota" placeholder="Nota (talla, color, etc.)" style="width:100%;padding:10px;border-radius:12px;border:1px solid var(--soft2);background:var(--card);color:var(--ink);font:inherit;margin-bottom:6px">
+    <input id="rLink" placeholder="Link de la tienda (opcional)" style="width:100%;padding:10px;border-radius:12px;border:1px solid var(--soft2);background:var(--card);color:var(--ink);font:inherit;margin-bottom:6px">
+    <input id="rFoto" type="file" accept="image/*" style="margin-bottom:8px;font-size:12px">
+    <button class="big" id="rAdd">Agregar idea</button></div>`);
+  const sh=$('sheet');
+  sh.querySelector('[data-close]').onclick=()=>{REG_OPEN=false;closeSheet()};
+  sh.querySelector('#regPass').onclick=()=>{const n=prompt('Nueva contraseña');if(n&&n.trim()){try{localStorage.setItem('tracker-regpass',n.trim())}catch(e){}toast('Contraseña cambiada')}};
+  sh.querySelector('#rAdd').onclick=async()=>{
+    const titulo=sh.querySelector('#rTit').value.trim();if(!titulo){toast('Escribe el regalo');return}
+    let foto='';const f=sh.querySelector('#rFoto').files[0];if(f){try{foto=await comprimirFoto(f)}catch(e){toast('No se pudo leer la foto')}}
+    const id='r'+Date.now().toString(36);
+    REG_COL.doc(id).set({titulo,nota:sh.querySelector('#rNota').value.trim(),link:sh.querySelector('#rLink').value.trim(),foto,hecho:false,creado:Date.now()}).then(()=>toast('Agregada')).catch(e=>toast('Error: '+e.message));
+    sh.querySelector('#rTit').value='';sh.querySelector('#rNota').value='';sh.querySelector('#rLink').value='';sh.querySelector('#rFoto').value='';
+  };
+  bindRegalos();
+}
+function refreshRegalos(){const l=$('regList');if(!l)return;l.innerHTML=regHTML();bindRegalos()}
+function bindRegalos(){
+  const sh=$('sheet');
+  sh.querySelectorAll('[data-rhecho]').forEach(b=>b.onclick=()=>{const r=REGS.find(x=>x.id===b.dataset.rhecho);REG_COL.doc(b.dataset.rhecho).set({hecho:!(r&&r.hecho)},{merge:true})});
+  sh.querySelectorAll('[data-rdel]').forEach(b=>b.onclick=()=>{if(confirm('¿Borrar esta idea?'))REG_COL.doc(b.dataset.rdel).delete()});
+}
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#btnRegalos')){e.preventDefault();openRegalosGate()}});
 /* Selector de pausas tipo mini calendario: tocas los días sin avance dentro de la tarea */
 function pausaDias(a){const out=new Set();pausasOf(a).forEach(p=>{let d=P(p.s);const e=P(p.e);for(let k=0;k<400&&d<=e;k++){out.add(Y(d));d=addD(d,1)}});return out}
 function openPausas(a,id){
@@ -1861,6 +1952,7 @@ function openSettings(){
   const hours=Array.from({length:17},(_,i)=>i+5);
   openSheet(`
     <div class="shead"><button class="rnd" data-close>${ic('x')}</button><h3>Ajustes</h3><span style="width:40px"></span></div>
+    <button class="mtxt" id="btnRegalos" style="margin:0 0 10px;align-self:flex-start">Ideas de regalo</button>
     <span class="flbl">Apariencia</span>
     <div class="seg">${[['auto','auto','Auto'],['light','sun','Claro'],['dark','moon','Oscuro']].map(([k,i,t])=>`<button data-th="${k}" class="${THEME===k?'on':''}">${ic(i)} ${t}</button>`).join('')}</div>
     <div class="dcard" style="margin-bottom:12px"><div class="h">${ic('cal')} Calendario</div><div class="in" style="padding:4px 14px">
