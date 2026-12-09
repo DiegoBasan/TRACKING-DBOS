@@ -628,7 +628,7 @@ body.nofilt #ctoolsHost .mtools,body.nofilt #ctoolsHost .olegend,body.nofilt .ol
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.14.0</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.14.1</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnFilt" aria-label="Mostrar u ocultar filtros" title="Mostrar u ocultar filtros"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
     <button class="rnd glass" id="btnPip" aria-label="Ventana flotante de hoy" title="Ventana flotante de hoy"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></button>
@@ -2036,14 +2036,15 @@ let PIP_W=null;
 function pipList(){const t=TODAY;const rank=a=>a.alarma==='1'?0:isPin(a)?1:status(a)==='En curso'?2:status(a)==='Pendiente'?3:4;
   return ACTS.filter(a=>a.inicio<=t&&a.fin>=t&&status(a)!=='Completada').sort((a,b)=>rank(a)-rank(b)||a.titulo.localeCompare(b.titulo))}
 function pipRender(){if(!PIP_W)return;const d=PIP_W.document;
-  d.getElementById('pipBody').innerHTML=pipList().map(a=>`<div class="pipit" style="border-left:4px solid ${colorOf(a)};padding:8px 10px;margin:6px 0;border-radius:10px;background:var(--card)"><b>${esc(a.titulo)}</b><div style="font-size:12px;color:var(--mut)">${esc(CATS[catOf(a)].n)} · ${esc(status(a)||'')}</div></div>`).join('')||'<div style="color:var(--mut)">Nada pendiente hoy</div>'}
+  d.getElementById('pipBody').innerHTML=pipList().map(a=>{const c=colorOf(a);return `<div style="background:${c}2e;color:${c};border-radius:7px;padding:4px 7px;margin:3px 0;font-size:11.5px;font-weight:700;line-height:1.25">${esc(a.titulo)}</div>`}).join('')||'<div style="color:var(--mut);font-size:11.5px">Nada pendiente hoy</div>'}
 async function pipHoy(){
   if(PIP_W){PIP_W.close();PIP_W=null;return}
   if(!('documentPictureInPicture' in window)){toast('Tu navegador no tiene ventana flotante (usa Chrome o Edge en la compu)');return}
-  const w=await documentPictureInPicture.requestWindow({width:340,height:520});
+  const w=await documentPictureInPicture.requestWindow({width:230,height:400});
   [...document.styleSheets].forEach(ss=>{try{const st=w.document.createElement('style');st.textContent=[...ss.cssRules].map(r=>r.cssText).join('');w.document.head.appendChild(st)}catch(e){if(ss.href){const l=w.document.createElement('link');l.rel='stylesheet';l.href=ss.href;w.document.head.appendChild(l)}}});
-  w.document.body.className=document.body.className;w.document.body.style.padding='12px';w.document.body.style.background=getComputedStyle(document.body).backgroundColor;
-  w.document.body.innerHTML=`<h3 style="margin:0 0 6px">Hoy</h3><div id="pipBody"></div>`;
+  w.document.documentElement.dataset.theme=document.documentElement.dataset.theme||'light';
+  w.document.body.className=document.body.className;w.document.body.style.cssText='margin:0;padding:8px;font-size:12px;background:var(--bg);color:var(--ink);font-family:inherit';
+  w.document.body.innerHTML=`<div style="font-size:11px;font-weight:700;letter-spacing:.04em;opacity:.6;margin:0 0 4px">HOY</div><div id="pipBody"></div>`;
   PIP_W=w;pipRender();w.addEventListener('pagehide',()=>{PIP_W=null});
 }
 setInterval(pipRender,30000);
