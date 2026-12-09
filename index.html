@@ -241,7 +241,10 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
 /* Notas rápidas */
 .notes h2{margin:2px 2px 0;font-size:18px;font-weight:800;letter-spacing:-.3px;display:flex;align-items:center;gap:8px}
 .notes .sub{margin:2px 2px 8px;color:var(--mut);font-size:12px}
-.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:6px;align-items:start}
+.pgrid{position:relative;margin-top:6px;min-height:120px;overflow:hidden}
+.pgrid .post{position:absolute;width:150px;box-sizing:border-box;cursor:grab;user-select:none;-webkit-user-select:none;transition:box-shadow .15s,transform .15s}
+.pgrid .post.drag{cursor:grabbing;z-index:20;box-shadow:0 12px 24px rgba(0,0,0,.4);transform:rotate(0deg) scale(1.05)!important}
+.pgrid .post textarea{user-select:text;-webkit-user-select:text}
 .paud{padding:2px 0 4px}.paud audio{width:100%;height:30px}.paud small{display:block;font-size:12px;line-height:1.3;color:#374151;margin-top:2px}
 .pmic{width:22px;height:22px;display:grid;place-items:center;color:#374151;opacity:.7;border-radius:50%}
 .pmic.rec{background:#dc2626;color:#fff;opacity:1;animation:hlp 1s ease-in-out infinite}
@@ -653,7 +656,7 @@ html[data-glass=limpio] .glass{background:var(--card);backdrop-filter:none;-webk
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.15.0</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.16.0</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnFilt" aria-label="Mostrar u ocultar filtros" title="Mostrar u ocultar filtros"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
     <button class="rnd glass" id="btnPip" aria-label="Ventana flotante de hoy" title="Ventana flotante de hoy"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></button>
@@ -1029,7 +1032,7 @@ function notesCard(){
 const POST_COL=ROOT.collection('postits'),POST_COLORS=['#fde68a','#bbf7d0','#bfdbfe','#fbcfe8','#fed7aa'];
 let POSTS=[],POST_FOCUS=null;
 const MIC_SVG='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
-function postsHTML(){return POSTS.length?POSTS.map((p,i)=>{const rec=PREC&&PREC.id===p.id;return`<div class="post" style="--pc:${p.color||POST_COLORS[0]};transform:rotate(${i%2?'.7':'-.6'}deg)"><textarea data-ptxt="${esc(p.id)}" placeholder="Escribe…">${esc(p.texto||'')}</textarea>${p.audio?`<div class="paud"><audio controls preload="none" src="${p.audio}"></audio>${p.transcripcion?`<small>${esc(p.transcripcion)}</small>`:''}</div>`:''}<div class="pbar"><button data-prec="${esc(p.id)}" class="pmic ${rec?'rec':''}" title="${rec?'Detener':'Nota de voz'}">${rec?'■':MIC_SVG}</button><button data-pcol="${esc(p.id)}" class="pcol" title="Cambiar color"></button><button data-pdel="${esc(p.id)}" title="Borrar">${ic('x')}</button></div></div>`}).join(''):'<div class="empty" style="padding:8px 0">Sin post-its</div>'}
+function postsHTML(){return POSTS.length?POSTS.map((p,i)=>{const rec=PREC&&PREC.id===p.id;return`<div class="post" data-pid="${esc(p.id)}" style="--pc:${p.color||POST_COLORS[0]};transform:rotate(${i%2?'.7':'-.6'}deg)"><textarea data-ptxt="${esc(p.id)}" placeholder="Escribe…">${esc(p.texto||'')}</textarea>${p.audio?`<div class="paud"><audio controls preload="none" src="${p.audio}"></audio>${p.transcripcion?`<small>${esc(p.transcripcion)}</small>`:''}</div>`:''}<div class="pbar"><button data-prec="${esc(p.id)}" class="pmic ${rec?'rec':''}" title="${rec?'Detener':'Nota de voz'}">${rec?'■':MIC_SVG}</button><button data-pcol="${esc(p.id)}" class="pcol" title="Cambiar color"></button><button data-pdel="${esc(p.id)}" title="Borrar">${ic('x')}</button></div></div>`}).join(''):'<div class="empty" style="padding:8px 0">Sin post-its</div>'}
 /* Nota de voz: graba audio (se guarda en la tarjeta) y, si el navegador lo soporta, transcribe mientras grabas */
 let PREC=null;
 function toggleRec(id){
@@ -1058,6 +1061,39 @@ function toggleRec(id){
 }
 function postitsCard(){return`<div class="card notes" id="postCard"><h2>${ic('note')} Post-its</h2><div id="pgrid" class="pgrid">${postsHTML()}</div><div class="nfoot"><span></span><button class="nadd" id="pAdd">${ic('plus')} Post-it</button></div></div>`}
 function refreshPosts(){const g=$('pgrid');if(!g)return;g.innerHTML=postsHTML();bindPosts();if(POST_FOCUS){const t=g.querySelector(`[data-ptxt="${POST_FOCUS}"]`);POST_FOCUS=null;t?.focus()}}
+/* Posición libre: cada post-it guarda px/py; los que no tienen posición se acomodan en cuadrícula */
+function layoutPosts(){const g=$('pgrid');if(!g)return;const W=g.clientWidth||300,cols=Math.max(1,Math.floor((W+6)/166));let mh=120;
+  g.querySelectorAll('.post[data-pid]').forEach((el,i)=>{const p=POSTS.find(x=>x.id===el.dataset.pid)||{};
+    const x=Math.min(Math.max(0,p.px??(i%cols)*166),Math.max(0,W-150)),y=Math.max(0,p.py??Math.floor(i/cols)*170);
+    if(!el.classList.contains('drag')){el.style.left=x+'px';el.style.top=y+'px'}
+    mh=Math.max(mh,y+el.offsetHeight+14)});
+  g.style.height=mh+'px'}
+window.addEventListener('resize',()=>layoutPosts());
+/* Mantener presionado (~400 ms) y arrastrar para mover el post-it */
+function dragPost(el){
+  el.onpointerdown=e=>{
+    if(e.button!==0||e.target.closest('button,audio'))return;
+    if(e.target.tagName==='TEXTAREA'&&document.activeElement===e.target)return;
+    const g=$('pgrid'),sx=e.clientX,sy=e.clientY,ox=el.offsetLeft,oy=el.offsetTop;let on=false,timer;
+    const mv=ev=>{const dx=ev.clientX-sx,dy=ev.clientY-sy;
+      if(!on){if(Math.hypot(dx,dy)>8)done();return}
+      ev.preventDefault();
+      el.style.left=Math.min(Math.max(0,ox+dx),g.clientWidth-el.offsetWidth)+'px';
+      el.style.top=Math.max(0,oy+dy)+'px';
+      if(el.offsetTop+el.offsetHeight+14>g.offsetHeight)g.style.height=(el.offsetTop+el.offsetHeight+14)+'px';};
+    const tm=ev=>{if(on)ev.preventDefault()};
+    const up=()=>done(true);
+    function done(drop){clearTimeout(timer);
+      window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);window.removeEventListener('touchmove',tm);
+      if(!on)return;on=false;el.classList.remove('drag');
+      if(drop){const x=el.offsetLeft,y=el.offsetTop,p=POSTS.find(q=>q.id===el.dataset.pid);if(p){p.px=x;p.py=y}
+        POST_COL.doc(el.dataset.pid).set({px:x,py:y},{merge:true}).catch(err=>toast('Error: '+err.message));layoutPosts()}}
+    timer=setTimeout(()=>{on=true;el.classList.add('drag');document.activeElement?.blur?.();navigator.vibrate?.(15)},400);
+    window.addEventListener('pointermove',mv,{passive:false});
+    window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+    window.addEventListener('touchmove',tm,{passive:false});
+  };
+}
 /* El post-it crece con el texto */
 const fitPost=t=>{t.style.height='auto';t.style.height=t.scrollHeight+'px'};
 function savePost(t){const v=t.value;const p=POSTS.find(x=>x.id===t.dataset.ptxt);if(p&&p.texto!==v){p.texto=v;POST_COL.doc(t.dataset.ptxt).set({texto:v},{merge:true}).catch(e=>toast('Error: '+e.message))}}
@@ -1078,6 +1114,8 @@ function bindPosts(){
       t.setSelectionRange(np,np);fitPost(t);savePost(t);
     };
   });
+  document.querySelectorAll('.post[data-pid]').forEach(dragPost);
+  layoutPosts();
   document.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=()=>POST_COL.doc(b.dataset.pdel).delete());
   document.querySelectorAll('[data-prec]').forEach(b=>b.onclick=()=>toggleRec(b.dataset.prec));
   document.querySelectorAll('[data-pcol]').forEach(b=>b.onclick=()=>{const p=POSTS.find(x=>x.id===b.dataset.pcol);const c=POST_COLORS[(POST_COLORS.indexOf(p?.color||POST_COLORS[0])+1)%POST_COLORS.length];POST_COL.doc(b.dataset.pcol).set({color:c},{merge:true})});
