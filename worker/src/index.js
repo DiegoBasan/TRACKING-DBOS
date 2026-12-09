@@ -273,6 +273,17 @@ async function cadaMinuto(env, ventanaMin = 3) {
 }
 
 // ---------- Diario ----------
+// Ronda de Notion: manda UNA tarea pendiente de Notion por aviso; el índice rota con cada franja de 2 horas
+async function notionRonda(env, franja) {
+  const db = new DB(env);
+  const acts = await db.query({ col: 'actividades', where: [['fin', '>=', hoy()]], fields: ACT_FIELDS });
+  const pend = acts.filter(a => a.fuente === 'notion' && a.inicio <= hoy() && estado(a) !== 'Completada').sort((x, y) => (x.titulo || '').localeCompare(y.titulo || ''));
+  if (!pend.length) return;
+  const a = pend[franja % pend.length];
+  const devs = await db.query({ col: 'dispositivos' });
+  for (const d of devs) if (d.token) await push(env, db, d, 'Notion · pendiente', a.titulo || 'Tarea', 'ronda-' + Date.now());
+}
+
 async function diario(env) {
   const db = new DB(env);
   await avisosRutinas(db);
@@ -537,6 +548,9 @@ export default {
   async scheduled(ev, env, ctx) {
     if (ev.cron === '10 8 * * *') return diario(env);
     if (ev.cron === '30 9 * * *') { const r = await notionDesde(env, new Date(Date.now() - 26 * 3600e3).toISOString()); console.log('Notion diario', JSON.stringify(r)); return }
+    /* Ronda de Notion: lunes a jueves, cada 2 horas de 6 am a 6 pm (hora de Chihuahua), una tarea por aviso */
+    { const ch = new Date(Date.now() - 6 * 3600e3), hh = ch.getUTCHours(), dw = ch.getUTCDay();
+      if (ch.getUTCMinutes() === 0 && dw >= 1 && dw <= 4 && hh >= 6 && hh <= 18 && (hh - 6) % 2 === 0) return notionRonda(env, (hh - 6) / 2); }
     /* De 11 pm a 5 am (hora de Chihuahua, UTC-6) solo se revisa una vez por hora, para gastar pocas lecturas */
     const hora = (new Date().getUTCHours() + 18) % 24, noche = hora >= 23 || hora < 5;
     if (noche && new Date().getUTCMinutes() !== 0) return;

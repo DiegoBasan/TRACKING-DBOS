@@ -550,7 +550,10 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
   .app{max-width:none;padding:0 28px 120px}
   header{padding:18px 6px 14px}
   header h1{font-size:28px}
-  .calwrap{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;align-items:start}
+  .calwrap{display:grid;grid-template-columns:minmax(0,1fr) 8px var(--sideW,360px);gap:0 8px;align-items:start}
+  .calwrap .sidegrip{width:8px;align-self:stretch;cursor:col-resize;border-radius:4px;background:transparent}
+  .calwrap .sidegrip:hover{background:var(--line,rgba(127,127,127,.25))}
+  body.noside .calwrap .sidegrip{display:none}
   .calwrap>.card{margin:0;padding:20px}
   .calwrap>.card .mhead{padding:0 2px 10px}
   .calwrap .side{position:sticky;top:84px;max-height:calc(100vh - 110px);overflow-y:auto}
@@ -586,7 +589,11 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
   .sheet.show{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1)}
   .grab{display:none}
 }
-@media (min-width:1500px){.calwrap{grid-template-columns:minmax(0,1fr) 400px}.day{min-height:140px}}
+@media (min-width:1500px){.calwrap{grid-template-columns:minmax(0,1fr) 8px var(--sideW,400px)}.day{min-height:140px}}
+/* Filtros ocultables, encabezado de días sin recorte */
+body.nofilt #ctoolsHost .mtools,body.nofilt #ctoolsHost .olegend,body.nofilt .olegend{display:none!important}
+.cal .dow{background:var(--soft)!important;z-index:4!important}
+@media (max-width:899px){.calwrap .sidegrip{display:none}}
 .toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translate(-50%,-160px);background:var(--ink);color:var(--inv);padding:10px 16px;border-radius:20px;font-weight:600;font-size:13px;z-index:90;transition:.25s;width:max-content;max-width:calc(100vw - 32px);text-align:center;line-height:1.35}
 .toast.show{transform:translate(-50%,0)}
 .tg{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;font-size:13.5px;border-bottom:1px solid var(--line)}
@@ -621,8 +628,10 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.13.1</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.14.0</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
+    <button class="rnd glass" id="btnFilt" aria-label="Mostrar u ocultar filtros" title="Mostrar u ocultar filtros"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
+    <button class="rnd glass" id="btnPip" aria-label="Ventana flotante de hoy" title="Ventana flotante de hoy"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></button>
     <button class="rnd glass" id="btnSearch" aria-label="Buscar tareas" title="Buscar tareas"></button>
     <button class="rnd glass" id="btnRefresh" aria-label="Actualizar"></button>
     <button class="rnd glass" id="btnCfg" aria-label="Ajustes"></button>
@@ -1276,7 +1285,7 @@ function openRegalosGate(){
 }
 function comprimirFoto(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const k=Math.min(1,480/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.7))};img.onerror=rej;img.src=URL.createObjectURL(file)})}
 function regHTML(){
-  const lista=[...REGS].sort((a,b)=>(a.hecho?1:0)-(b.hecho?1:0)||(a.creado||0)-(b.creado||0));
+  const lista=REGS.filter(r=>r.id!=='_nota').sort((a,b)=>(a.hecho?1:0)-(b.hecho?1:0)||(a.creado||0)-(b.creado||0));
   return lista.length?lista.map(r=>`<div class="scard" style="display:flex;gap:10px;align-items:flex-start;padding:10px;margin-bottom:8px;border-radius:14px;background:var(--card)">
     <button data-rhecho="${esc(r.id)}" style="width:22px;height:22px;flex:none;border-radius:50%;border:2px solid var(--mut);background:${r.hecho?'var(--mut)':'transparent'};color:#fff;margin-top:2px">${r.hecho?'✓':''}</button>
     <div style="flex:1;min-width:0;${r.hecho?'opacity:.55;text-decoration:line-through':''}">
@@ -1293,6 +1302,8 @@ function openRegalos(){
   openSheet(`<div>
     <div class="shead"><button class="rnd" data-close>${ic('x')}</button><h3>Ideas de regalo</h3><button class="rnd" id="regPass" title="Cambiar contraseña">${ic('edit')}</button></div>
     <div id="regList">${regHTML()}</div>
+    <span class="flbl">Notas generales</span>
+    <textarea id="regNota" rows="5" placeholder="Anotaciones rápidas sobre los regalos…" style="width:100%;padding:10px;border-radius:12px;border:1px solid var(--soft2);background:var(--card);color:var(--ink);font:inherit;margin-bottom:8px">${esc((REGS.find(r=>r.id==='_nota')||{}).texto||'')}</textarea>
     <span class="flbl">Nueva idea</span>
     <input id="rTit" placeholder="Qué regalo" style="width:100%;padding:10px;border-radius:12px;border:1px solid var(--soft2);background:var(--card);color:var(--ink);font:inherit;margin-bottom:6px">
     <input id="rNota" placeholder="Nota (talla, color, etc.)" style="width:100%;padding:10px;border-radius:12px;border:1px solid var(--soft2);background:var(--card);color:var(--ink);font:inherit;margin-bottom:6px">
@@ -1301,6 +1312,7 @@ function openRegalos(){
     <button class="big" id="rAdd">Agregar idea</button></div>`);
   const sh=$('sheet');
   sh.querySelector('[data-close]').onclick=()=>{REG_OPEN=false;closeSheet()};
+  const nt=sh.querySelector('#regNota');let ntm;nt.oninput=()=>{clearTimeout(ntm);ntm=setTimeout(()=>REG_COL.doc('_nota').set({texto:nt.value,titulo:'_nota',creado:0,hecho:false}),600)};
   sh.querySelector('#regPass').onclick=()=>{const n=prompt('Nueva contraseña');if(n&&n.trim()){try{localStorage.setItem('tracker-regpass',n.trim())}catch(e){}toast('Contraseña cambiada')}};
   sh.querySelector('#rAdd').onclick=async()=>{
     const titulo=sh.querySelector('#rTit').value.trim();if(!titulo){toast('Escribe el regalo');return}
@@ -1388,7 +1400,7 @@ function calView(){
     <div class="mhead"><b>${full?`${MES[first.getMonth()]} ${first.getFullYear()} – ${MES[lastD.getMonth()]} ${lastD.getFullYear()}`:`${MES[m.getMonth()]} ${m.getFullYear()}`}</b>
       <div class="nav"><button class="today" data-today>Hoy</button>${full?'':`<button data-mv="-1">${ic('left')}</button><button data-mv="1">${ic('right')}</button>`}</div></div>
     <div class="cal wrap"><div class="dow"><span>D</span><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span></div>${weeks}</div>
-  </div><div class="side">${dayPanel()}${notesCard()}${postitsCard()}</div></div>`;
+  </div><div class="sidegrip" title="Arrastra para cambiar el ancho"></div><div class="side">${dayPanel()}${notesCard()}${postitsCard()}</div></div>`;
 }
 function calTools(){
   return`<div class="mtools">
@@ -1416,7 +1428,7 @@ function focoView(){
       <div class="nav"><button class="today" data-today>Hoy</button><button data-wv="-1">${ic('left')}</button><button data-wv="1">${ic('right')}</button></div></div>
     ${calTools()}
     <div class="foco">${cols}</div>
-  </div><div class="side">${dayPanel()}${notesCard()}${postitsCard()}</div></div>`;
+  </div><div class="sidegrip" title="Arrastra para cambiar el ancho"></div><div class="side">${dayPanel()}${notesCard()}${postitsCard()}</div></div>`;
 }
 function weekView(){
   const sel=P(S.sel),ws=addD(sel,-sel.getDay()),we=addD(ws,6);
@@ -1435,7 +1447,7 @@ function weekView(){
       <div class="nav"><button class="today" data-today>Hoy</button><button data-wv="-7">${ic('left')}</button><button data-wv="7">${ic('right')}</button></div></div>
     ${calTools()}
     <div class="wk">${rows}</div>
-  </div><div class="side">${dayPanel()}${notesCard()}${postitsCard()}</div></div>`;
+  </div><div class="sidegrip" title="Arrastra para cambiar el ancho"></div><div class="side">${dayPanel()}${notesCard()}${postitsCard()}</div></div>`;
 }
 function dayPanel(){
   const d=P(S.sel);
@@ -1505,7 +1517,7 @@ function bindView(){
   v.querySelectorAll('[data-mv]').forEach(e=>e.onclick=()=>{S.month=new Date(S.month.getFullYear(),S.month.getMonth()+Number(e.dataset.mv),1);render()});
   const t=v.querySelector('[data-today]');if(t)t.onclick=()=>{S.sel=TODAY;const d=P(TODAY);S.month=new Date(d.getFullYear(),d.getMonth(),1);S.jump=true;render()};
   v.querySelectorAll('[data-wv]').forEach(e=>e.onclick=()=>{S.sel=Y(addD(P(S.sel),+e.dataset.wv));const d=P(S.sel);S.month=new Date(d.getFullYear(),d.getMonth(),1);render()});
-  qa('[data-cm]').forEach(e=>e.onclick=()=>{S.cmode=e.dataset.cm;if(S.cmode==='full')S.jump=true;try{localStorage.setItem('tracker-cmode',S.cmode)}catch(er){}render()});
+  qa('[data-cm]').forEach(e=>e.onclick=()=>{S.cmode=e.dataset.cm;S.jump=true;try{localStorage.setItem('tracker-cmode',S.cmode)}catch(er){}render()});
 
   qa('[data-selm]').forEach(e=>e.onclick=()=>{S.selMode=!S.selMode;SEL.clear();render()});
   qa('[data-colm]').forEach(e=>e.onclick=()=>{COLMODE=e.dataset.colm;try{localStorage.setItem('tracker-colm',COLMODE)}catch(er){}render()});
@@ -1952,7 +1964,6 @@ function openSettings(){
   const hours=Array.from({length:17},(_,i)=>i+5);
   openSheet(`
     <div class="shead"><button class="rnd" data-close>${ic('x')}</button><h3>Ajustes</h3><span style="width:40px"></span></div>
-    <button class="big" id="btnRegalos" style="margin:0 0 12px">Ideas de regalo</button>
     <span class="flbl">Apariencia</span>
     <div class="seg">${[['auto','auto','Auto'],['light','sun','Claro'],['dark','moon','Oscuro']].map(([k,i,t])=>`<button data-th="${k}" class="${THEME===k?'on':''}">${ic(i)} ${t}</button>`).join('')}</div>
     <div class="dcard" style="margin-bottom:12px"><div class="h">${ic('cal')} Calendario</div><div class="in" style="padding:4px 14px">
@@ -1975,6 +1986,7 @@ function openSettings(){
     ${pushSupported()&&perm!=='denied'?`
       <button class="big ${on?'ghost':''}" style="margin-top:0" data-push>${ic('bell')} ${on?'Volver a registrar este dispositivo':'Activar notificaciones'}</button>
       ${on?`<button class="big ghost" style="margin-top:0" data-test>${ic('check')} Probar notificación</button>`:''}`:''}
+    <button class="big ghost" id="btnRegalos" style="margin-top:14px"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="vertical-align:-4px;margin-right:6px"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S10 8 12 8zm0 0c2-4 6-4 6-1.5S14 8 12 8z"/></svg>Ideas de regalo</button>
     <div id="eliaBox"></div>
     <div class="dcard" style="margin-bottom:12px"><div class="h">${ic('sparkle')} Atajos de iPhone</div><div class="in" style="padding:10px 14px" id="atBox"></div></div>
     <div class="dcard"><div class="h">${ic('db')} Base de datos</div><div class="in" style="padding:4px 14px">
@@ -2010,6 +2022,32 @@ applyTheme();
 $('btnRefresh').innerHTML=ic('refresh');
 $('btnCfg').innerHTML=ic('gear');
 $('btnCfg').onclick=openSettings;
+/* Ocultar filtros (guardado en el navegador) */
+$('btnFilt').onclick=()=>{document.body.classList.toggle('nofilt');try{localStorage.setItem('tracker-nofilt',document.body.classList.contains('nofilt')?'1':'')}catch(e){}};
+if(localStorage.getItem('tracker-nofilt'))document.body.classList.add('nofilt');
+/* Ancho del panel lateral: se arrastra la línea entre calendario y panel */
+try{const sw0=localStorage.getItem('tracker-sideW');if(sw0)document.documentElement.style.setProperty('--sideW',sw0)}catch(e){}
+document.addEventListener('pointerdown',e=>{const g=e.target.closest&&e.target.closest('.sidegrip');if(!g)return;const sx=e.clientX,sw=g.parentElement.querySelector('.side').getBoundingClientRect().width;
+  const mv=ev=>{const w=Math.max(260,Math.min(640,sw-(ev.clientX-sx)));document.documentElement.style.setProperty('--sideW',w+'px')};
+  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);try{localStorage.setItem('tracker-sideW',getComputedStyle(document.documentElement).getPropertyValue('--sideW').trim())}catch(er){}};
+  addEventListener('pointermove',mv);addEventListener('pointerup',up)});
+/* Ventana flotante de tareas de hoy (Chrome/Edge en la compu) */
+let PIP_W=null;
+function pipList(){const t=TODAY;const rank=a=>a.alarma==='1'?0:isPin(a)?1:status(a)==='En curso'?2:status(a)==='Pendiente'?3:4;
+  return ACTS.filter(a=>a.inicio<=t&&a.fin>=t&&status(a)!=='Completada').sort((a,b)=>rank(a)-rank(b)||a.titulo.localeCompare(b.titulo))}
+function pipRender(){if(!PIP_W)return;const d=PIP_W.document;
+  d.getElementById('pipBody').innerHTML=pipList().map(a=>`<div class="pipit" style="border-left:4px solid ${colorOf(a)};padding:8px 10px;margin:6px 0;border-radius:10px;background:var(--card)"><b>${esc(a.titulo)}</b><div style="font-size:12px;color:var(--mut)">${esc(CATS[catOf(a)].n)} · ${esc(status(a)||'')}</div></div>`).join('')||'<div style="color:var(--mut)">Nada pendiente hoy</div>'}
+async function pipHoy(){
+  if(PIP_W){PIP_W.close();PIP_W=null;return}
+  if(!('documentPictureInPicture' in window)){toast('Tu navegador no tiene ventana flotante (usa Chrome o Edge en la compu)');return}
+  const w=await documentPictureInPicture.requestWindow({width:340,height:520});
+  [...document.styleSheets].forEach(ss=>{try{const st=w.document.createElement('style');st.textContent=[...ss.cssRules].map(r=>r.cssText).join('');w.document.head.appendChild(st)}catch(e){if(ss.href){const l=w.document.createElement('link');l.rel='stylesheet';l.href=ss.href;w.document.head.appendChild(l)}}});
+  w.document.body.className=document.body.className;w.document.body.style.padding='12px';w.document.body.style.background=getComputedStyle(document.body).backgroundColor;
+  w.document.body.innerHTML=`<h3 style="margin:0 0 6px">Hoy</h3><div id="pipBody"></div>`;
+  PIP_W=w;pipRender();w.addEventListener('pagehide',()=>{PIP_W=null});
+}
+setInterval(pipRender,30000);
+$('btnPip').onclick=pipHoy;
 const FN='https://tracking-dbos.diegoletobanuelos.workers.dev/';
 // Link rápido para Atajos: …/TRACKING-DBOS/#nueva  (o #nueva-mia, #nueva-notion, #nueva-elia)
 function linkRapido(){const h=location.hash.toLowerCase();if(!h.startsWith('#nueva'))return;
