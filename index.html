@@ -598,6 +598,27 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
 body.nofilt #ctoolsHost .mtools,body.nofilt #ctoolsHost .olegend,body.nofilt .olegend{display:none!important}
 .cal .dow{background:var(--soft)!important;z-index:4!important}
 @media (max-width:899px){.calwrap .sidegrip{display:none}}
+/* Encabezado en dos filas: título y botones arriba; filtros abajo (sin brincar botones a otra línea) */
+header{display:grid!important;grid-template-columns:minmax(0,1fr) repeat(8,auto);align-items:center;gap:8px;flex-wrap:nowrap!important}
+header h1{grid-column:1;grid-row:1;margin:0}
+#ctoolsHost{grid-column:1/-1;grid-row:2;min-width:0;overflow-x:auto;scrollbar-width:none;justify-content:flex-start!important;flex-wrap:nowrap!important;padding-bottom:2px}
+#ctoolsHost::-webkit-scrollbar{display:none}
+#ctoolsHost .mtools{flex-wrap:nowrap!important}
+header.tools-open #ctoolsHost .mtools,header.tools-open #ctoolsHost .olegend{flex-wrap:nowrap!important}
+/* Estilos de vidrio alternativos (Ajustes) */
+html[data-glass=mate] .glass{background:rgba(120,120,120,.22);backdrop-filter:blur(6px) saturate(1.1);-webkit-backdrop-filter:blur(6px) saturate(1.1)}
+html[data-glass=aire] .glass{background:rgba(255,255,255,.12);backdrop-filter:blur(28px) saturate(1.8);-webkit-backdrop-filter:blur(28px) saturate(1.8)}
+html[data-glass=neon] .glass{box-shadow:0 0 0 1px rgba(139,92,246,.55),0 0 18px rgba(139,92,246,.25),inset 0 0 0 .6px rgba(255,255,255,.12)}
+html[data-glass=limpio] .glass{background:var(--card);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 1px 2px rgba(0,0,0,.08),inset 0 0 0 1px var(--soft2)}
+.gpick{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:6px 0 14px}
+.gpick button{padding:8px 4px;border-radius:14px;background:var(--card);font-size:11.5px;font-weight:700;color:var(--ink);display:grid;justify-items:center;gap:5px;border:2px solid transparent}
+.gpick button.on{border-color:var(--ink)}
+.gsw{display:block;width:34px;height:22px;border-radius:8px;background:linear-gradient(135deg,#60a5fa,#a78bfa,#f472b6)}
+.gsw-cristal{background:linear-gradient(135deg,rgba(255,255,255,.7),rgba(147,197,253,.5));box-shadow:inset 0 0 0 1px rgba(255,255,255,.8)}
+.gsw-mate{background:#6b7280}
+.gsw-aire{background:linear-gradient(135deg,#e0f2fe,#bae6fd);opacity:.9}
+.gsw-neon{background:#111827;box-shadow:0 0 0 1px #8b5cf6,0 0 8px rgba(139,92,246,.6)}
+.gsw-limpio{background:#fff;box-shadow:inset 0 0 0 1px #d4d4d8}
 .toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translate(-50%,-160px);background:var(--ink);color:var(--inv);padding:10px 16px;border-radius:20px;font-weight:600;font-size:13px;z-index:90;transition:.25s;width:max-content;max-width:calc(100vw - 32px);text-align:center;line-height:1.35}
 .toast.show{transform:translate(-50%,0)}
 .tg{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;font-size:13.5px;border-bottom:1px solid var(--line)}
@@ -632,7 +653,7 @@ body.nofilt #ctoolsHost .mtools,body.nofilt #ctoolsHost .olegend,body.nofilt .ol
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.14.4</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.15.0</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnFilt" aria-label="Mostrar u ocultar filtros" title="Mostrar u ocultar filtros"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
     <button class="rnd glass" id="btnPip" aria-label="Ventana flotante de hoy" title="Ventana flotante de hoy"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></button>
@@ -1187,7 +1208,7 @@ function renderNav(){
   const tabs=$('tabs');
   if(!tabs.querySelector('[data-v]')){
     tabs.insertAdjacentHTML('beforeend',`<button data-v="cal">${ic('cal')}<span>Calendario</span></button><button data-v="list">${ic('list')}<span>Lista</span></button><button data-v="rut">${ic('habit')}<span id="rutTab">Rutinas</span></button>`);
-    tabs.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{if(S.view===b.dataset.v){scrollTo({top:0,behavior:'smooth'});return}S.view=b.dataset.v;try{localStorage.setItem('tracker-view',S.view)}catch(e){}render();scrollTo({top:0})});
+    tabs.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{if(b.dataset.v==='cal')S.jump=true;if(S.view===b.dataset.v){if(b.dataset.v==='cal')render();scrollTo({top:0,behavior:'smooth'});return}S.view=b.dataset.v;try{localStorage.setItem('tracker-view',S.view)}catch(e){}render();scrollTo({top:0})});
     $('fab').innerHTML=ic('plus');
     $('fab').onclick=()=>S.view==='rut'?openRoutineForm(null):openForm(null,S.view==='cal'?S.sel:TODAY);
   }
@@ -1470,7 +1491,7 @@ function rowHTML(a,grip){
   return`<div class="row ${s==='Completada'?'isdone':''}" data-lp="${esc(a.id)}" data-rid="${esc(a.id)}" style="--c:${c}">
     <div class="ico ${stCls(s)}">${ic(iconOf(a))}</div>
     <div class="t"><b>${esc(a.titulo)}</b><small>${rangeTxt(a)} · ${CATS[catOf(a)].n}${t&&p.n?` · ${p.d}/${p.n} avances`:''}</small>
-    ${t&&p.n?`<div class="mini"><i style="width:${p.pct}%"></i></div>`:''}</div>${a.fuente==='notion'?'<span class="nbadge">N</span>':a.fuente==='elia'?'<span class="nbadge eb">E</span>':''}${pill(a)}${grip&&a.fuente!=='elia'?`<span class="grip" data-grip>${ic('grip')}</span>`:''}</div>`;
+    ${t&&p.n?`<div class="mini"><i style="width:${p.pct}%"></i></div>`:''}</div>${pill(a)}${grip&&a.fuente!=='elia'?`<span class="grip" data-grip>${ic('grip')}</span>`:''}</div>`;
 }
 
 /* =========================================================
@@ -1971,6 +1992,8 @@ function openSettings(){
   const hours=Array.from({length:17},(_,i)=>i+5);
   openSheet(`
     <div class="shead"><button class="rnd" data-close>${ic('x')}</button><h3>Ajustes</h3><span style="width:40px"></span></div>
+    <span class="flbl">Estilo de vidrio</span>
+    <div class="gpick">${[['cristal','Cristal'],['mate','Mate'],['aire','Aire'],['neon','Neón'],['limpio','Limpio']].map(([k,n])=>`<button data-glass-set="${k}" class="${(document.documentElement.dataset.glass||'cristal')===k?'on':''}"><i class="gsw gsw-${k}"></i>${n}</button>`).join('')}</div>
     <span class="flbl">Apariencia</span>
     <div class="seg">${[['auto','auto','Auto'],['light','sun','Claro'],['dark','moon','Oscuro']].map(([k,i,t])=>`<button data-th="${k}" class="${THEME===k?'on':''}">${ic(i)} ${t}</button>`).join('')}</div>
     <div class="dcard" style="margin-bottom:12px"><div class="h">${ic('cal')} Calendario</div><div class="in" style="padding:4px 14px">
@@ -2029,6 +2052,10 @@ applyTheme();
 $('btnRefresh').innerHTML=ic('refresh');
 $('btnCfg').innerHTML=ic('gear');
 $('btnCfg').onclick=openSettings;
+/* Estilo de vidrio: se guarda en el navegador */
+try{const gl=localStorage.getItem('tracker-glass');if(gl)document.documentElement.dataset.glass=gl}catch(e){}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-glass-set]');if(!b)return;const k=b.dataset.glassSet;document.documentElement.dataset.glass=k==='cristal'?'':k;try{localStorage.setItem('tracker-glass',k==='cristal'?'':k)}catch(er){}
+  document.querySelectorAll('[data-glass-set]').forEach(x=>x.classList.toggle('on',x===b))});
 /* Ocultar filtros (guardado en el navegador) */
 $('btnFilt').onclick=()=>{document.body.classList.toggle('nofilt');try{localStorage.setItem('tracker-nofilt',document.body.classList.contains('nofilt')?'1':'')}catch(e){}};
 if(localStorage.getItem('tracker-nofilt'))document.body.classList.add('nofilt');
