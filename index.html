@@ -628,7 +628,7 @@ body.nofilt #ctoolsHost .mtools,body.nofilt #ctoolsHost .olegend,body.nofilt .ol
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.14.1</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.14.2</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnFilt" aria-label="Mostrar u ocultar filtros" title="Mostrar u ocultar filtros"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
     <button class="rnd glass" id="btnPip" aria-label="Ventana flotante de hoy" title="Ventana flotante de hoy"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></button>
@@ -2033,10 +2033,14 @@ document.addEventListener('pointerdown',e=>{const g=e.target.closest&&e.target.c
   addEventListener('pointermove',mv);addEventListener('pointerup',up)});
 /* Ventana flotante de tareas de hoy (Chrome/Edge en la compu) */
 let PIP_W=null;
-function pipList(){const t=TODAY;const rank=a=>a.alarma==='1'?0:isPin(a)?1:status(a)==='En curso'?2:status(a)==='Pendiente'?3:4;
-  return ACTS.filter(a=>a.inicio<=t&&a.fin>=t&&status(a)!=='Completada').sort((a,b)=>rank(a)-rank(b)||a.titulo.localeCompare(b.titulo))}
-function pipRender(){if(!PIP_W)return;const d=PIP_W.document;
-  d.getElementById('pipBody').innerHTML=pipList().map(a=>{const c=colorOf(a);return `<div style="background:${c}2e;color:${c};border-radius:7px;padding:4px 7px;margin:3px 0;font-size:11.5px;font-weight:700;line-height:1.25">${esc(a.titulo)}</div>`}).join('')||'<div style="color:var(--mut);font-size:11.5px">Nada pendiente hoy</div>'}
+/* Tareas de hoy en el mismo orden manual del panel (byOrder) */
+function pipList(){const t=TODAY;return ACTS.filter(a=>a.inicio<=t&&a.fin>=t&&status(a)!=='Completada').sort(byOrder)}
+function pipRender(){if(!PIP_W)return;const d=PIP_W.document;const L=pipList();
+  d.getElementById('pipBody').innerHTML=L.map((a,i)=>{const c=colorOf(a);return `<div style="display:flex;align-items:center;gap:4px;background:${c}2e;color:${c};border-radius:7px;padding:3px 4px 3px 7px;margin:3px 0;font-size:11.5px;font-weight:700;line-height:1.25"><span style="flex:1;min-width:0">${esc(a.titulo)}</span><button data-pmv="${i}:-1" style="border:0;background:transparent;color:inherit;font-size:10px;padding:2px 3px;cursor:pointer" ${i===0?'disabled':''}>▲</button><button data-pmv="${i}:1" style="border:0;background:transparent;color:inherit;font-size:10px;padding:2px 3px;cursor:pointer" ${i===L.length-1?'disabled':''}>▼</button></div>`}).join('')||'<div style="color:var(--mut);font-size:11.5px">Nada pendiente hoy</div>'}
+/* Mover una tarea arriba o abajo dentro del día; guarda el orden igual que el panel */
+function pipMover(i,dir){const L=pipList(),j=i+dir;if(j<0||j>=L.length)return;const ids=L.map(a=>a.id);[ids[i],ids[j]]=[ids[j],ids[i]];
+  const b=db.batch();ids.forEach((id,k)=>{const a=ACTS.find(x=>x.id===id);if(a){a.orden=(k+1)*10;b.set(COL.doc(id),{orden:a.orden},{merge:true})}});
+  b.commit().catch(e=>toast('Error: '+e.message));render();pipRender()}
 async function pipHoy(){
   if(PIP_W){PIP_W.close();PIP_W=null;return}
   if(!('documentPictureInPicture' in window)){toast('Tu navegador no tiene ventana flotante (usa Chrome o Edge en la compu)');return}
@@ -2044,7 +2048,8 @@ async function pipHoy(){
   [...document.styleSheets].forEach(ss=>{try{const st=w.document.createElement('style');st.textContent=[...ss.cssRules].map(r=>r.cssText).join('');w.document.head.appendChild(st)}catch(e){if(ss.href){const l=w.document.createElement('link');l.rel='stylesheet';l.href=ss.href;w.document.head.appendChild(l)}}});
   w.document.documentElement.dataset.theme=document.documentElement.dataset.theme||'light';
   w.document.body.className=document.body.className;w.document.body.style.cssText='margin:0;padding:8px;font-size:12px;background:var(--bg);color:var(--ink);font-family:inherit';
-  w.document.body.innerHTML=`<div style="font-size:11px;font-weight:700;letter-spacing:.04em;opacity:.6;margin:0 0 4px">HOY</div><div id="pipBody"></div>`;
+  w.document.body.innerHTML=`<div style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.04em;opacity:.7;margin:0 0 6px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>HOY</div><div id="pipBody"></div>`;
+  w.document.body.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pmv]');if(!b)return;const [i,dir]=b.dataset.pmv.split(':').map(Number);pipMover(i,dir)});
   PIP_W=w;pipRender();w.addEventListener('pagehide',()=>{PIP_W=null});
 }
 setInterval(pipRender,30000);
