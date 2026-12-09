@@ -60,8 +60,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 [data-theme=dark] .glass::before{background:radial-gradient(120% 70% at 25% 0%,rgba(255,255,255,.12),rgba(255,255,255,0) 60%)}
 
 /* Header */
-header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 4px 10px;background:var(--bg)}
-header::before{content:'';position:absolute;left:0;right:0;bottom:100%;height:100vh;background:var(--bg);pointer-events:none}
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 4px 10px;background:#0a0a0a}
+header::before{content:'';position:absolute;left:0;right:0;bottom:100%;height:100vh;background:#0a0a0a;pointer-events:none}
 /* Selector Tareas / Post-its en la barra lateral */
 .sidesw{margin:0 0 10px;width:100%;box-sizing:border-box;background:#0a0a0a!important}
 .side .card{background:#0a0a0a!important}
@@ -155,8 +155,8 @@ body.noside .calwrap .side{display:none}
 .wkempty{color:var(--mut2);font-size:13px;padding:6px 4px}
 .mhead .today{padding:0 12px;width:auto!important;border-radius:20px!important;font-size:12px;font-weight:700}
 .cal{background:var(--soft);border-radius:20px;overflow:clip}
-.dow{position:relative;display:grid;grid-template-columns:repeat(7,1fr);font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--mut);text-align:center;padding:9px 0 6px;position:sticky;top:var(--hdrH,0);z-index:15;background:var(--card)}
-.dow::after{content:'';position:absolute;left:0;right:0;top:100%;height:16px;pointer-events:none;background:linear-gradient(var(--card),transparent);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);-webkit-mask:linear-gradient(#000,transparent);mask:linear-gradient(#000,transparent)}
+.dow{position:relative;display:grid;grid-template-columns:repeat(7,1fr);font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--mut);text-align:center;padding:9px 0 6px;position:sticky;top:var(--hdrH,0);z-index:15;background:#0a0a0a}
+.dow::after{content:'';position:absolute;left:0;right:0;top:100%;height:30px;pointer-events:none;background:linear-gradient(rgba(10,10,10,.95),rgba(10,10,10,.6) 40%,transparent);box-shadow:0 14px 22px -4px rgba(0,0,0,.85);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);-webkit-mask:linear-gradient(#000 40%,transparent);mask:linear-gradient(#000 40%,transparent)}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));column-gap:var(--colGap,2px);row-gap:2px;padding:0 2px 2px}
 .day{grid-row:1/-1;background:var(--card);border-radius:10px;display:flex;justify-content:center;align-items:flex-start;padding-top:5px;font-weight:700;font-size:var(--numFS,13px);color:var(--ink);border:2px solid transparent;min-height:var(--dayH,96px)}
 .day.out{background:color-mix(in srgb,var(--card) 55%,var(--soft));color:var(--mut2)}
@@ -662,7 +662,7 @@ html[data-glass=limpio] .glass{background:var(--card);backdrop-filter:none;-webk
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.17.1</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.17.2</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnFilt" aria-label="Mostrar u ocultar filtros" title="Mostrar u ocultar filtros"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
     <button class="rnd glass" id="btnPip" aria-label="Ventana flotante de hoy" title="Ventana flotante de hoy"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></button>
