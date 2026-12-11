@@ -637,7 +637,11 @@ export default {
       }
       if (u.pathname === '/atajos-perfil' && req.method === 'POST') { try { return json(await perfilElia(env, await req.json())) } catch (e) { return json({ ok: false, error: e.message }) } }
       if (u.pathname === '/atajos-registrar' && req.method === 'POST') return json(await atajosRegistrar(env, await req.json().catch(() => ({}))));
-      if (u.pathname === '/entrada-ahora') return json({ ok: true, ...(await entradaSync(env)) });
+      if (u.pathname === '/entrada-ahora') {
+        const out = { ok: true, ...(await entradaSync(env)) };
+        if (u.searchParams.get('debug')) { const r = await notion(env, `databases/${ENTRADA_DB}/query`, 'POST', { page_size: 5 }); out.filas = r.results.map(x => ({ estado: x.properties?.Estado?.select?.name || null, titulo: plain(x.properties?.['Título']?.title) })) }
+        return json(out);
+      }
       if (u.pathname === '/agregar') return await agregar(env, u, req);
       if (u.pathname === '/opciones') return await opciones(env, u);
       if (u.pathname === '/idea') return await idea(env, u, req);
