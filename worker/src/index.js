@@ -453,6 +453,12 @@ async function agregar(env, u, req) {
   if (!cfg) return txt('Clave incorrecta', 403);
   const texto = String(q('texto') || '').trim(); if (!texto) return txt('Falta el texto', 400);
   const para = cfg.soloElia ? 'elia' : String(q('para') || 'personal').toLowerCase(), fecha = fechaDe(q('fecha'));
+  try { return txt(await crearItem(env, cfg, { para, texto, fecha, tipo: q('tipo') })) } catch (e) { return txt(e.message, 500) }
+}
+// Núcleo compartido: atajos (/agregar) y cola "Entrada". Devuelve el texto de confirmación o lanza error.
+async function crearItem(env, cfg, { para, texto, fecha, tipo: tipoIn }) {
+  const q = k => (k === 'tipo' ? tipoIn : undefined);
+  const txt = m => m;
   if (para.startsWith('trab') || para.startsWith('notion')) {
     await grupos(env); const st = (OPCIONES.find(o => norm(o.name) === norm(q('tipo'))) || {}).name || STATUS_HOY;
     const pg = await notion(env, 'pages', 'POST', { parent: { database_id: DB_ID }, properties: { Tarea: { title: [{ text: { content: texto.slice(0, 1900) } }] }, [STATUS_PROP]: { status: { name: st } }, Fecha: { date: { start: fecha } } } });
@@ -461,7 +467,7 @@ async function agregar(env, u, req) {
     return txt(`✓ Notion · ${st} · ${corto(fecha)}`);
   }
   if (para.startsWith('elia') || para.startsWith('plan')) {
-    try {
+    {
       const S = await eliaSesion(env, cfg), now = Date.now();
       const tipo = pick(E_TYPES.concat(propios(await S.pareja())), q('tipo')) || 'plan';
       if (tipo === 'pendiente') {
@@ -472,7 +478,7 @@ async function agregar(env, u, req) {
       await S.crear('eventos', { title: texto, type: tipo, date: fecha, endDate: null, allDay: true, time: '', endTime: '', repeat: 'no', planId: null, place: '', note: '', remind: ['7d', '1d', '0d', '1h'], createdBy: S.uid, createdAt: now, updatedAt: now });
       await avisarNueva(env, texto, 'Elia', fecha);
       return txt(`✓ Elia · ${corto(fecha)}`);
-    } catch (e) { return txt(e.message, 500) }
+    }
   }
   const id = 'A' + Date.now().toString(36).toUpperCase();
   await new DB(env).commit([{ set: `${ROOT}/actividades/${id}`, data: { id, titulo: texto, inicio: fecha, fin: fecha, estado: 'Pendiente', tipo: 'simple', notas: '', categoria: pick(MIS_CATS, q('tipo')) || '', icono: '', orden: '', fuente: 'atajo', etapas: [] }, stamp: true }]);
@@ -542,6 +548,29 @@ async function agendaSync(env) {
   return { ...res, porOrigen, total: fuentes.length, pendientes, completo: pendientes === 0 };
 }
 
+// ---------- Cola "Entrada" (Notion → tracker) ----------
+// Claude (u otra persona) agrega filas a la base "Entrada" con Estado = Nueva; aquí se importan al destino
+// (Personal → Firestore, Trabajo → Task Tracker de Notion, Elia → Nuestros Planes) y la fila queda Importada o Error.
+// Las de Elia las crea Claude como "Por aprobar": Diego las pasa a "Nueva" para autorizarlas.
+const ENTRADA_DB = '433ec8e8bd53812788b6e4e5d517e73a';
+async function entradaSync(env, max = 3) {
+  const r = await notion(env, `databases/${ENTRADA_DB}/query`, 'POST', { page_size: max, filter: { property: 'Estado', select: { equals: 'Nueva' } } });
+  if (!r.results.length) return { importadas: 0, errores: 0 };
+  const cfg = JSON.parse((await env.KV.get('atajos')) || '{}');
+  const out = { importadas: 0, errores: 0 };
+  for (const pg of r.results) {
+    const P = pg.properties, texto = plain(P['Título']?.title), para = (P['Para']?.select?.name || 'Personal').toLowerCase();
+    let estado = 'Importada', resultado;
+    try {
+      if (!texto) throw new Error('Fila sin título');
+      resultado = await crearItem(env, cfg, { para, texto, fecha: fechaDe((P['Fecha']?.date?.start || '').slice(0, 10)), tipo: plain(P['Tipo']?.rich_text) });
+      out.importadas++;
+    } catch (e) { estado = 'Error'; resultado = String(e.message || e).slice(0, 500); out.errores++ }
+    await notion(env, 'pages/' + pg.id, 'PATCH', { properties: { Estado: { select: { name: estado } }, Resultado: { rich_text: [{ text: { content: resultado } }] } } });
+  }
+  return out;
+}
+
 // ---------- Entradas ----------
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json', ...CORS } });
@@ -608,6 +637,7 @@ export default {
       }
       if (u.pathname === '/atajos-perfil' && req.method === 'POST') { try { return json(await perfilElia(env, await req.json())) } catch (e) { return json({ ok: false, error: e.message }) } }
       if (u.pathname === '/atajos-registrar' && req.method === 'POST') return json(await atajosRegistrar(env, await req.json().catch(() => ({}))));
+      if (u.pathname === '/entrada-ahora') return json({ ok: true, ...(await entradaSync(env)) });
       if (u.pathname === '/agregar') return await agregar(env, u, req);
       if (u.pathname === '/opciones') return await opciones(env, u);
       if (u.pathname === '/idea') return await idea(env, u, req);
@@ -618,6 +648,8 @@ export default {
   async scheduled(ev, env, ctx) {
     /* Agenda → Notion cada 30 min (minuto 0 y 30), con los mismos secretos del worker */
     if (ev.cron === '* * * * *' && new Date().getUTCMinutes() % 30 === 0) ctx.waitUntil(agendaSync(env).then(r => console.log('Agenda', JSON.stringify(r))).catch(e => console.error('Agenda', e.message)));
+    /* Cola "Entrada": cada 5 min (minuto 2, 7, 12…) para no coincidir con la sincronización de la agenda */
+    if (ev.cron === '* * * * *' && new Date().getUTCMinutes() % 5 === 2) ctx.waitUntil(entradaSync(env).then(r => { if (r.importadas || r.errores) console.log('Entrada', JSON.stringify(r)) }).catch(e => console.error('Entrada', e.message)));
     if (ev.cron === '10 8 * * *') return diario(env);
     if (ev.cron === '30 9 * * *') { const r = await notionDesde(env, new Date(Date.now() - 26 * 3600e3).toISOString()); console.log('Notion diario', JSON.stringify(r)); return }
     /* Ronda de Notion: lunes a jueves, cada 2 horas de 6 am a 6 pm (hora de Chihuahua), una tarea por aviso */
