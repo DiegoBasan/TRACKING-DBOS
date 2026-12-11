@@ -553,6 +553,34 @@ async function agendaSync(env) {
 // (Personal → Firestore, Trabajo → Task Tracker de Notion, Elia → Nuestros Planes) y la fila queda Importada o Error.
 // Las de Elia las crea Claude como "Por aprobar": Diego las pasa a "Nueva" para autorizarlas.
 const ENTRADA_DB = '433ec8e8bd53812788b6e4e5d517e73a';
+// Acciones sobre tareas PERSONALES ya existentes (el "ID origen" sale de Agenda combinada: P + id). Solo Mover, Completar, Reabrir y Renombrar.
+const difDias = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
+async function accionItem(env, accion, idOrigen, fecha, titulo) {
+  const k = String(idOrigen || '').trim();
+  if (!k) throw new Error('Falta "ID origen" (cópialo de Agenda combinada)');
+  if (k[0] === 'T') throw new Error('Es tarea de Trabajo: edítala directo en el Task Tracker de Notion');
+  if (k[0] === 'E') throw new Error('Es de Elia: solo se puede crear, no cambiar desde aquí');
+  if (k[0] !== 'P') throw new Error('ID origen no válido');
+  const id = k.slice(1), db = new DB(env), path = `${ROOT}/actividades/${id}`, a = await db.get(path);
+  if (!a) throw new Error('No encontré esa tarea en el tracker');
+  if (a.fuente === 'notion' || a.fuente === 'elia') throw new Error('Esa tarea viene de Notion o de Elia, no es personal');
+  let data, msg;
+  if (accion === 'Mover') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha || '')) throw new Error('Mover necesita una Fecha (día)');
+    const dur = a.inicio && a.fin ? Math.max(0, difDias(a.inicio, a.fin)) : 0;
+    data = { inicio: fecha, fin: addDays(fecha, dur) }; msg = `✓ Movida a ${corto(fecha)}${dur ? ' (' + (dur + 1) + ' días)' : ''}`;
+  } else if (accion === 'Completar') {
+    if (a.tipo === 'tracker' && etapas(a).length) throw new Error('Tiene avances (etapas): complétala en la app');
+    data = { estado: 'Completada' }; msg = '✓ Completada';
+  } else if (accion === 'Reabrir') {
+    if (a.tipo === 'tracker' && etapas(a).length) throw new Error('Tiene avances (etapas): reábrela en la app');
+    data = { estado: 'Pendiente' }; msg = '✓ Reabierta';
+  } else if (accion === 'Renombrar') {
+    if (!titulo) throw new Error('Falta el título nuevo'); data = { titulo: titulo.slice(0, 500) }; msg = '✓ Renombrada';
+  } else throw new Error('Acción desconocida: ' + accion);
+  await db.commit([{ set: path, data, merge: true, stamp: true }]);
+  return msg + ' · ' + (a.titulo || '').slice(0, 60);
+}
 async function entradaSync(env, max = 3) {
   const r = await notion(env, `databases/${ENTRADA_DB}/query`, 'POST', { page_size: max, filter: { property: 'Estado', select: { equals: 'Nueva' } } });
   if (!r.results.length) return { importadas: 0, errores: 0 };
@@ -562,9 +590,12 @@ async function entradaSync(env, max = 3) {
     const P = pg.properties, texto = plain(P['Título']?.title), para = (P['Para']?.select?.name || 'Personal').toLowerCase();
     let estado = 'Importada', resultado;
     try {
+      const accion = P['Acción']?.select?.name || 'Crear';
+      if (accion !== 'Crear') { resultado = await accionItem(env, accion, plain(P['ID origen']?.rich_text), (P['Fecha']?.date?.start || '').slice(0, 10), accion === 'Renombrar' ? texto : ''); out.importadas++ }
+      else {
       if (!texto) throw new Error('Fila sin título');
       resultado = await crearItem(env, cfg, { para, texto, fecha: fechaDe((P['Fecha']?.date?.start || '').slice(0, 10)), tipo: plain(P['Tipo']?.rich_text) });
-      out.importadas++;
+      out.importadas++; }
     } catch (e) { estado = 'Error'; resultado = String(e.message || e).slice(0, 500); out.errores++ }
     await notion(env, 'pages/' + pg.id, 'PATCH', { properties: { Estado: { select: { name: estado } }, Resultado: { rich_text: [{ text: { content: resultado } }] } } });
   }
