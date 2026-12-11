@@ -513,7 +513,9 @@ const agendaProps = it => ({
   'ID origen': { rich_text: [{ text: { content: it.key } }] },
   'Notas': { rich_text: it.notas ? [{ text: { content: String(it.notas).slice(0, 1900) } }] : [] },
 });
-const agendaCambio = (pr, p) => plain(pr['Título']?.title) !== plain(p['Título'].title) || (pr['Fecha']?.date?.start || '') !== p['Fecha'].date.start || (pr['Fecha']?.date?.end || '') !== (p['Fecha'].date.end || '') || (pr['Origen']?.select?.name || '') !== p['Origen'].select.name || (pr['Estado']?.select?.name || '') !== p['Estado'].select.name || plain(pr['Notas']?.rich_text) !== plain(p['Notas'].rich_text);
+const txtRT = rt => (rt || []).map(t => t.plain_text ?? t.text?.content ?? '').join('').trim();
+const fechaCorta = s => String(s || '').slice(0, 16);
+const agendaCambio = (pr, p) => txtRT(pr['Título']?.title) !== txtRT(p['Título'].title) || fechaCorta(pr['Fecha']?.date?.start) !== fechaCorta(p['Fecha'].date.start) || fechaCorta(pr['Fecha']?.date?.end) !== fechaCorta(p['Fecha'].date.end) || (pr['Origen']?.select?.name || '') !== p['Origen'].select.name || (pr['Estado']?.select?.name || '') !== p['Estado'].select.name || txtRT(pr['Notas']?.rich_text) !== txtRT(p['Notas'].rich_text);
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 async function agendaSync(env) {
   const fuentes = await agendaFuentes(env);
