@@ -29,7 +29,7 @@ self.addEventListener('notificationclick', e => {
   }));
 });
 
-const CACHE = 'tracker-v64';
+const CACHE = 'tracker-v65';
 const SHELL = ['./', 'index.html', 'categorias.js', 'rutinas.js', 'elia.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

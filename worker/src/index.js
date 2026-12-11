@@ -480,6 +480,58 @@ async function agregar(env, u, req) {
   return txt(`✓ Personal · ${corto(fecha)}`);
 }
 
+// ---------- Agenda combinada → Notion (para que Claude la lea) ----------
+// Copia personal + trabajo (Notion) + Elia (solo título y horario) a la base "Agenda combinada".
+// Usa "ID origen" para agregar, actualizar y archivar (nunca borra; si ya no existe en la fuente, se archiva).
+const AGENDA_DB = '433ec8e8bd53811fba8bf5421664714d';
+async function agendaFuentes(env) {
+  const hoyS = hoy(), desde = addDays(hoyS, -7), hasta = addDays(hoyS, 60), items = [];
+  const db = new DB(env);
+  const acts = await db.query({ col: 'actividades', where: [['fin', '>=', desde]] });
+  for (const a of acts) {
+    if (!a.inicio || a.inicio > hasta || a.fuente === 'elia') continue;
+    const trab = a.fuente === 'notion';
+    items.push({ key: (trab ? 'T' : 'P') + a.id, origen: trab ? 'Trabajo' : 'Personal', titulo: a.titulo || '(sin título)', inicio: a.inicio, fin: a.fin || a.inicio, hecho: estado(a) === 'Completada', notas: a.notas || '' });
+  }
+  const main = JSON.parse((await env.KV.get('atajos')) || '{}');
+  if (main.elia) {
+    const s = await eliaSesion(env, main);
+    const j = await (await fetch(`${s.base}/eventos?pageSize=300`, { headers: s.H })).json();
+    for (const d of j.documents || []) {
+      const e = decF(d.fields || {}), f = e.date;
+      if (!f || f < desde || f > hasta) continue;
+      items.push({ key: 'E' + idOf(d.name), origen: 'Elia', titulo: e.title || '(sin título)', inicio: f, fin: e.endDate || f, hora: e.allDay ? '' : (e.time || ''), horaFin: e.allDay ? '' : (e.endTime || ''), hecho: false, notas: '' });
+    }
+  }
+  return items;
+}
+const agendaProps = it => ({
+  'Título': { title: [{ text: { content: String(it.titulo).slice(0, 1900) } }] },
+  'Fecha': { date: { start: it.hora ? `${it.inicio}T${it.hora}:00-06:00` : it.inicio, ...(it.fin && it.fin !== it.inicio ? { end: it.hora ? `${it.fin}T${it.horaFin || it.hora}:00-06:00` : it.fin } : {}) } },
+  'Origen': { select: { name: it.origen } },
+  'Estado': { select: { name: it.hecho ? 'Hecho' : 'Pendiente' } },
+  'ID origen': { rich_text: [{ text: { content: it.key } }] },
+  'Notas': { rich_text: it.notas ? [{ text: { content: String(it.notas).slice(0, 1900) } }] : [] },
+});
+const agendaCambio = (pr, p) => plain(pr['Título']?.title) !== plain(p['Título'].title) || (pr['Fecha']?.date?.start || '') !== p['Fecha'].date.start || (pr['Fecha']?.date?.end || '') !== (p['Fecha'].date.end || '') || (pr['Origen']?.select?.name || '') !== p['Origen'].select.name || (pr['Estado']?.select?.name || '') !== p['Estado'].select.name || plain(pr['Notas']?.rich_text) !== plain(p['Notas'].rich_text);
+const pausa = ms => new Promise(r => setTimeout(r, ms));
+async function agendaSync(env) {
+  const fuentes = await agendaFuentes(env);
+  let pages = [], cursor;
+  do { const r = await notion(env, `databases/${AGENDA_DB}/query`, 'POST', { page_size: 100, start_cursor: cursor }); pages = pages.concat(r.results); cursor = r.has_more ? r.next_cursor : undefined } while (cursor);
+  const enNotion = new Map();
+  for (const pg of pages) { if (pg.archived) continue; const k = plain(pg.properties?.['ID origen']?.rich_text); if (k) enNotion.set(k, pg) }
+  const res = { creados: 0, actualizados: 0, archivados: 0 }, porOrigen = { Personal: 0, Trabajo: 0, Elia: 0 };
+  for (const f of fuentes) {
+    const pg = enNotion.get(f.key), props = agendaProps(f);
+    if (!pg) { await notion(env, 'pages', 'POST', { parent: { database_id: AGENDA_DB }, properties: props }); res.creados++; await pausa(350) }
+    else if (agendaCambio(pg.properties, props)) { await notion(env, 'pages/' + pg.id, 'PATCH', { properties: props }); res.actualizados++; await pausa(350) }
+    porOrigen[f.origen]++; enNotion.delete(f.key);
+  }
+  for (const pg of enNotion.values()) { await notion(env, 'pages/' + pg.id, 'PATCH', { archived: true }); res.archivados++; await pausa(350) }
+  return { ...res, porOrigen, total: fuentes.length };
+}
+
 // ---------- Entradas ----------
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json', ...CORS } });
@@ -497,6 +549,14 @@ export default {
         const acts = await db.query({ col: 'actividades', where: [['fin', '>=', lun], ['inicio', '<=', dom]] });
         const pend = acts.filter(a => a.estado !== 'Completada').sort((x, y) => (x.inicio || '').localeCompare(y.inicio || '')).map(a => ({ titulo: a.titulo || '', inicio: a.inicio || '', fin: a.fin || '', estado: a.estado || '' }));
         return json({ desde: lun, hasta: dom, total: pend.length, pendientes: pend });
+      }
+      if (u.pathname === '/agenda-sync') {   // se llama al abrir la app, cada 5 min y tras cambios; con pausa de 60 s para no saturar Notion
+        const ult = Number((env.KV && await env.KV.get('agenda-at')) || 0);
+        if (Date.now() - ult < 60e3 && !u.searchParams.get('force')) return json({ ok: true, omitido: true });
+        if (env.KV) await env.KV.put('agenda-at', String(Date.now()));
+        const r = await agendaSync(env);
+        if (env.KV) await env.KV.put('agenda-ultima', JSON.stringify({ ...r, en: new Date().toISOString() }));
+        return json({ ok: true, ...r });
       }
       if (u.pathname === '/widget') {   // datos para los widgets de Scriptable, con caché de 10 min (1 lectura por tarea cada 10 min, sin importar cuántos widgets)
         const key = new Request('https://cache.tracking-dbos/widget-v1');
@@ -546,6 +606,8 @@ export default {
     } catch (e) { console.error(e); return json({ ok: false, error: e.message }, 500) }
   },
   async scheduled(ev, env, ctx) {
+    /* Agenda → Notion cada 30 min (minuto 0 y 30), con los mismos secretos del worker */
+    if (ev.cron === '* * * * *' && new Date().getUTCMinutes() % 30 === 0) ctx.waitUntil(agendaSync(env).then(r => console.log('Agenda', JSON.stringify(r))).catch(e => console.error('Agenda', e.message)));
     if (ev.cron === '10 8 * * *') return diario(env);
     if (ev.cron === '30 9 * * *') { const r = await notionDesde(env, new Date(Date.now() - 26 * 3600e3).toISOString()); console.log('Notion diario', JSON.stringify(r)); return }
     /* Ronda de Notion: lunes a jueves, cada 2 horas de 6 am a 6 pm (hora de Chihuahua), una tarea por aviso */
