@@ -521,15 +521,23 @@ async function agendaSync(env) {
   do { const r = await notion(env, `databases/${AGENDA_DB}/query`, 'POST', { page_size: 100, start_cursor: cursor }); pages = pages.concat(r.results); cursor = r.has_more ? r.next_cursor : undefined } while (cursor);
   const enNotion = new Map();
   for (const pg of pages) { if (pg.archived) continue; const k = plain(pg.properties?.['ID origen']?.rich_text); if (k) enNotion.set(k, pg) }
+  /* Cloudflare permite ~50 llamadas externas por ejecución: máximo 40 escrituras; lo demás sigue en la próxima corrida */
   const res = { creados: 0, actualizados: 0, archivados: 0 }, porOrigen = { Personal: 0, Trabajo: 0, Elia: 0 };
+  let budget = 40, pendientes = 0;
   for (const f of fuentes) {
+    porOrigen[f.origen]++;
     const pg = enNotion.get(f.key), props = agendaProps(f);
-    if (!pg) { await notion(env, 'pages', 'POST', { parent: { database_id: AGENDA_DB }, properties: props }); res.creados++; await pausa(350) }
-    else if (agendaCambio(pg.properties, props)) { await notion(env, 'pages/' + pg.id, 'PATCH', { properties: props }); res.actualizados++; await pausa(350) }
-    porOrigen[f.origen]++; enNotion.delete(f.key);
+    if (pg && !agendaCambio(pg.properties, props)) { enNotion.delete(f.key); continue }
+    if (budget <= 0) { pendientes++; continue }
+    budget--;
+    if (!pg) { await notion(env, 'pages', 'POST', { parent: { database_id: AGENDA_DB }, properties: props }); res.creados++ }
+    else { await notion(env, 'pages/' + pg.id, 'PATCH', { properties: props }); res.actualizados++ }
+    enNotion.delete(f.key); await pausa(350);
   }
-  for (const pg of enNotion.values()) { await notion(env, 'pages/' + pg.id, 'PATCH', { archived: true }); res.archivados++; await pausa(350) }
-  return { ...res, porOrigen, total: fuentes.length };
+  /* Archivar solo cuando ya se copiaron todas (si no, podría archivar algo que aún no se volvió a escribir) */
+  if (!pendientes) for (const pg of enNotion.values()) { if (budget <= 0) { pendientes++; continue } budget--; await notion(env, 'pages/' + pg.id, 'PATCH', { archived: true }); res.archivados++; await pausa(350) }
+  else pendientes += enNotion.size;
+  return { ...res, porOrigen, total: fuentes.length, pendientes, completo: pendientes === 0 };
 }
 
 // ---------- Entradas ----------
