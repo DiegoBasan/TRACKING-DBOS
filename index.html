@@ -248,7 +248,9 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
 .notes h2{margin:2px 2px 0;font-size:18px;font-weight:800;letter-spacing:-.3px;display:flex;align-items:center;gap:8px}
 .notes .sub{margin:2px 2px 8px;color:var(--mut);font-size:12px}
 .pgrid{position:relative;margin-top:6px;min-height:120px;overflow:hidden}
-.pgrid .post{position:absolute;width:150px;box-sizing:border-box;cursor:grab;user-select:none;-webkit-user-select:none;transition:box-shadow .15s,transform .15s}
+.pgrid .post{position:absolute;width:150px;box-sizing:border-box;cursor:grab;user-select:none;-webkit-user-select:none;transition:box-shadow .15s,transform .15s,left .22s ease,top .22s ease}
+.pgrid.noanim .post{transition:none}
+.pgrid .post.drag{transition:box-shadow .15s,transform .15s}
 .pgrid .post.drag{cursor:grabbing;z-index:20;box-shadow:0 12px 24px rgba(0,0,0,.4);transform:rotate(0deg) scale(1.05)!important}
 .pgrid .post textarea{user-select:text;-webkit-user-select:text}
 .paud{padding:2px 0 4px}.paud audio{width:100%;height:30px}.paud small{display:block;font-size:12px;line-height:1.3;color:#374151;margin-top:2px}
@@ -662,7 +664,7 @@ html[data-glass=limpio] .glass{background:var(--card);backdrop-filter:none;-webk
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.18.2</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.18.3</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnFilt" aria-label="Mostrar u ocultar filtros" title="Mostrar u ocultar filtros"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
     <button class="rnd glass" id="btnPip" aria-label="Ventana flotante de hoy" title="Ventana flotante de hoy"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></button>
@@ -1071,15 +1073,30 @@ function toggleRec(id){
 }
 function postitsCard(){return`<div class="card notes" id="postCard"><h2>${ic('note')} Post-its</h2><div id="pgrid" class="pgrid">${postsHTML()}</div><div class="nfoot"><span></span><button class="nadd" id="pAdd">${ic('plus')} Post-it</button></div></div>`}
 function refreshPosts(){const g=$('pgrid');if(!g)return;g.innerHTML=postsHTML();bindPosts();if(POST_FOCUS){const t=g.querySelector(`[data-ptxt="${POST_FOCUS}"]`);POST_FOCUS=null;t?.focus()}}
-/* Posición libre: cada post-it guarda px/py; los que no tienen posición se acomodan en cuadrícula */
-function layoutPosts(){const g=$('pgrid');if(!g)return;const W=g.clientWidth||300,cols=Math.max(1,Math.floor((W+6)/166));let mh=120;
-  g.querySelectorAll('.post[data-pid]').forEach((el,i)=>{const p=POSTS.find(x=>x.id===el.dataset.pid)||{};
-    const x=Math.min(Math.max(0,p.px??(i%cols)*166),Math.max(0,W-150)),y=Math.max(0,p.py??Math.floor(i/cols)*170);
-    if(!el.classList.contains('drag')){el.style.left=x+'px';el.style.top=y+'px'}
-    mh=Math.max(mh,y+el.offsetHeight+14)});
-  g.style.height=mh+'px'}
+/* Acomodo automático (tipo mosaico): columnas que llenan todo el ancho y cada post-it va a la columna más corta,
+   así no quedan huecos aunque tengan tamaños distintos. El orden se guarda en "orden"; los que aún no tienen
+   orden conservan el que se veía antes (arriba→abajo, izquierda→derecha según px/py) */
+const POST_GAP=10,POST_MINW=140;
+const postCols=W=>{const cols=Math.max(1,Math.floor((W+POST_GAP)/(POST_MINW+POST_GAP)));return{cols,cw:(W-POST_GAP*(cols-1))/cols}};
+function masonry(hs,W){const{cols,cw}=postCols(W),col=Array(cols).fill(0);
+  const pos=hs.map(h=>{let c=0;for(let k=1;k<cols;k++)if(col[k]<col[c]-0.5)c=k;const p={x:c*(cw+POST_GAP),y:col[c]};col[c]+=h+POST_GAP;return p});
+  return{cols,cw,pos,H:Math.max(0,...col.map(v=>v-POST_GAP))}}
+let POST_ORDER=null;
+function postOrder(){const W=$('pgrid')?.clientWidth||300,oc=Math.max(1,Math.floor((W+6)/166));
+  const con=POSTS.filter(p=>Number.isFinite(p.orden)).sort((a,b)=>a.orden-b.orden);
+  const sin=POSTS.filter(p=>!Number.isFinite(p.orden)).map((p,i)=>({p,x:p.px??(i%oc)*166,y:p.py??Math.floor(i/oc)*170}))
+    .sort((a,b)=>Math.floor(a.y/85)-Math.floor(b.y/85)||a.x-b.x).map(o=>o.p);
+  return[...con,...sin].map(p=>p.id)}
+function layoutPosts(skip){const g=$('pgrid');if(!g)return;const W=g.clientWidth||300,{cw}=postCols(W);
+  const ids=POST_ORDER||postOrder(),els=ids.map(id=>g.querySelector(`.post[data-pid="${CSS.escape(id)}"]`)).filter(Boolean);
+  els.forEach(el=>{el.style.width=cw+'px';el.querySelectorAll('[data-ptxt]').forEach(fitPost)});
+  const m=masonry(els.map(el=>el.offsetHeight),W);
+  els.forEach((el,i)=>{if(el===skip)return;el.style.left=m.pos[i].x+'px';el.style.top=m.pos[i].y+'px'});
+  g.style.height=Math.max(120,m.H+14)+'px'}
 window.addEventListener('resize',()=>layoutPosts());
-/* Mantener presionado (~400 ms) y arrastrar para mover el post-it */
+/* Si un post-it cambia de alto (texto, audio) o cambia el ancho del panel, se reacomoda solo */
+const POST_RO=window.ResizeObserver?new ResizeObserver(()=>{if(!document.querySelector('.pgrid .post.drag'))layoutPosts()}):null;
+/* Mantener presionado (~400 ms) y arrastrar para cambiar el lugar del post-it; los demás se recorren solos */
 function dragPost(el){
   el.onpointerdown=e=>{
     if(e.button!==0||e.target.closest('button,audio'))return;
@@ -1090,15 +1107,24 @@ function dragPost(el){
       ev.preventDefault();
       el.style.left=Math.min(Math.max(0,ox+dx),g.clientWidth-el.offsetWidth)+'px';
       el.style.top=Math.max(0,oy+dy)+'px';
+      /* Lugar nuevo: el post-it cuyo centro queda más cerca del centro del que arrastras */
+      const cx=el.offsetLeft+el.offsetWidth/2,cy=el.offsetTop+el.offsetHeight/2,id=el.dataset.pid;
+      let best=null,bd=1e9;
+      g.querySelectorAll('.post[data-pid]').forEach(o=>{if(o===el)return;const d=Math.hypot(o.offsetLeft+o.offsetWidth/2-cx,o.offsetTop+o.offsetHeight/2-cy);if(d<bd){bd=d;best=o}});
+      if(best&&bd<Math.max(80,best.offsetHeight*.6)){const ord=POST_ORDER.filter(x=>x!==id),bi=ord.indexOf(best.dataset.pid),cur=POST_ORDER.indexOf(id),ti=POST_ORDER.indexOf(best.dataset.pid);
+        ord.splice(cur<ti?bi+1:bi,0,id);if(ord.join()!==POST_ORDER.join()){POST_ORDER=ord;layoutPosts(el)}}
       if(el.offsetTop+el.offsetHeight+14>g.offsetHeight)g.style.height=(el.offsetTop+el.offsetHeight+14)+'px';};
     const tm=ev=>{if(on)ev.preventDefault()};
     const up=()=>done(true);
     function done(drop){clearTimeout(timer);
       window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);window.removeEventListener('touchmove',tm);
       if(!on)return;on=false;el.classList.remove('drag');
-      if(drop){const x=el.offsetLeft,y=el.offsetTop,p=POSTS.find(q=>q.id===el.dataset.pid);if(p){p.px=x;p.py=y}
-        POST_COL.doc(el.dataset.pid).set({px:x,py:y},{merge:true}).catch(err=>toast('Error: '+err.message));layoutPosts()}}
-    timer=setTimeout(()=>{on=true;el.classList.add('drag');document.activeElement?.blur?.();navigator.vibrate?.(15)},400);
+      if(drop){/* Se guarda solo el orden; px/py viejos se quedan como estaban */
+        const ord=POST_ORDER||postOrder(),batch=db.batch();let n=0;
+        ord.forEach((id,i)=>{const p=POSTS.find(q=>q.id===id);if(p&&p.orden!==i){p.orden=i;batch.set(POST_COL.doc(id),{orden:i},{merge:true});n++}});
+        if(n)batch.commit().catch(err=>toast('Error: '+err.message))}
+      POST_ORDER=null;layoutPosts()}
+    timer=setTimeout(()=>{on=true;POST_ORDER=postOrder();el.classList.add('drag');document.activeElement?.blur?.();navigator.vibrate?.(15)},400);
     window.addEventListener('pointermove',mv,{passive:false});
     window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
     window.addEventListener('touchmove',tm,{passive:false});
@@ -1110,7 +1136,7 @@ function savePost(t){const v=t.value;const p=POSTS.find(x=>x.id===t.dataset.ptxt
 function bindPosts(){
   document.querySelectorAll('[data-ptxt]').forEach(t=>{
     fitPost(t);
-    t.oninput=()=>fitPost(t);
+    t.oninput=()=>{fitPost(t);layoutPosts()};
     t.onblur=()=>savePost(t);
     /* Lista: "- " al inicio de línea; Enter continúa la lista, y Enter en un "- " vacío la termina */
     t.onkeydown=e=>{
@@ -1125,7 +1151,8 @@ function bindPosts(){
     };
   });
   document.querySelectorAll('.post[data-pid]').forEach(dragPost);
-  layoutPosts();
+  const pg=$('pgrid');if(pg){pg.classList.add('noanim');layoutPosts();void pg.offsetHeight;requestAnimationFrame(()=>pg.classList.remove('noanim'));
+    if(POST_RO){POST_RO.disconnect();POST_RO.observe(pg);pg.querySelectorAll('.post[data-pid]').forEach(el=>POST_RO.observe(el))}}
   document.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=()=>POST_COL.doc(b.dataset.pdel).delete());
   document.querySelectorAll('[data-prec]').forEach(b=>b.onclick=()=>toggleRec(b.dataset.prec));
   document.querySelectorAll('[data-pcol]').forEach(b=>b.onclick=()=>{const p=POSTS.find(x=>x.id===b.dataset.pcol);const c=POST_COLORS[(POST_COLORS.indexOf(p?.color||POST_COLORS[0])+1)%POST_COLORS.length];POST_COL.doc(b.dataset.pcol).set({color:c},{merge:true})});
