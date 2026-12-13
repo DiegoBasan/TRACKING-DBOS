@@ -87,3 +87,30 @@ Pestaña **Rutinas**: hábitos diarios, por días de la semana, periódicos (cad
 - Notificaciones: aviso al iniciar cada horario si no está marcado (Ajustes → Rutinas).
 
 Firestore: `tracking-dbos/app/rutinas/{id}` y `tracking-dbos/app/rutinasLog/{YYYY-MM-DD}`.
+
+## Cola "Entrada" (Notion → tracker)
+Claude (u otra persona) agrega filas a la base **Entrada** de Notion con `Estado = Nueva`; el Worker las procesa cada 5 min
+y deja la fila en **Importada** o **Error** con el detalle en **Resultado**. Nunca borra nada.
+El **ID origen** de las tareas sale de *Agenda combinada* (`P…` = personal, `T…` = trabajo de Notion); el de los post-its, de *Ver post-its*.
+En *Agenda combinada*, las **Notas** de cada tarea traen su lista de avances numerada (`1. ✓ …`, `2. ○ …`).
+
+| Acción | Título | Fecha | Otros | Aplica a |
+|---|---|---|---|---|
+| Crear | texto de la tarea | día o rango; con hora = itinerario | Para, Tipo | nueva |
+| Mover | — | día nuevo (conserva duración; con hora también la pone) | ID origen | P |
+| Cambiar fechas | — | rango inicio → fin (con hora = horas de inicio y fin) | ID origen | P |
+| Hora | — | día con hora (con fin = hora de término) | ID origen | P |
+| Quitar hora | — | — | ID origen | P |
+| Completar / Reabrir / Renombrar | (título nuevo al renombrar) | — | ID origen | P sin avances |
+| Agregar avance | nombre del avance | meta (vacío = fin de la tarea) | ID origen | P y T |
+| Marcar avance | nombre o número (`#3`) | día en que se hizo (vacío = hoy) | ID origen | P y T |
+| Desmarcar avance | nombre o número | — | ID origen | P y T |
+| Mover avance | nombre o número | meta nueva | ID origen | P y T |
+| Crear post-it | texto (Notas = más líneas) | — | Tipo = color (amarillo, verde, azul, rosa, naranja) | — |
+| Editar post-it | texto nuevo (vacío = no cambia) | — | ID origen del post-it, Tipo = color | — |
+| Ver post-its | (cualquiera) | — | lista en Resultado: `id · color · texto` | — |
+
+Las tareas de **trabajo** se cambian directo en el Task Tracker de Notion (si su Fecha tiene hora, el tracker la muestra);
+por la Entrada solo se manejan sus **avances**. Las de **Elia** solo se crean.
+
+Prueba sin internet: `node worker/test/entrada.test.mjs`
