@@ -83,7 +83,7 @@ function eliaItems() {
     const hora = ev.allDay || !ev.time ? '' : ev.time + (ev.endTime ? '–' + ev.endTime : '');
     for (const ds of eOccur(ev)) {
       const fin = eAdd(ds, span);
-      items.push({ id: `elia:ev:${ev.id}:${ds}`, titulo: ev.title || '(sin título)', inicio: ds, fin, estado: fin < TODAY ? 'Completada' : 'Pendiente', tipo: 'simple', notas: ev.note || '', categoria: 'elia', icono: ti, orden: '', fuente: 'elia', notionUrl: '', notionStatus: '', eKind: 'evento', eTipo: tl, eHora: hora, ePlace: ev.place || '', eRepeat: ev.repeat || 'no', eBy: E.names[ev.createdBy] || '' });
+      items.push({ id: `elia:ev:${ev.id}:${ds}`, titulo: ev.title || '(sin título)', inicio: ds, fin, estado: fin < TODAY ? 'Completada' : 'Pendiente', tipo: 'simple', notas: ev.note || '', categoria: 'elia', icono: ti, orden: '', fuente: 'elia', notionUrl: '', notionStatus: '', eKind: 'evento', eTipo: tl, eHora: hora, hora: ev.allDay || !ev.time ? '' : ev.time, horaFin: ev.allDay || !ev.time ? '' : (ev.endTime || ''), ePlace: ev.place || '', eRepeat: ev.repeat || 'no', eBy: E.names[ev.createdBy] || '' });
     }
   }
   for (const p of E.pe) {

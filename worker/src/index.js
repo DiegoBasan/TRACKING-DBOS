@@ -24,6 +24,21 @@ const dayOf = d => { const p = partsOf(d); return `${p.year}-${p.month}-${p.day}
 const hoy = () => dayOf(new Date());
 const addDays = (ds, n) => { const [y, m, d] = ds.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10) };
 function at(ds, min) { const [y, m, d] = ds.split('-').map(Number); const g = Date.UTC(y, m - 1, d, 0, min); const p = partsOf(new Date(g)); return new Date(g - (Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - g)) }
+// Fecha de Notion → día y hora de Chihuahua. "2026-12-14" → {d, h:''} · con zona ("…Z" o "-06:00") se convierte · sin zona se toma tal cual
+function localDT(s) {
+  s = String(s || ''); if (!s) return { d: '', h: '' };
+  if (s.length <= 10) return { d: s.slice(0, 10), h: '' };
+  if (/(z|[+-]\d\d:?\d\d)$/i.test(s)) { const p = partsOf(new Date(s)); return { d: `${p.year}-${p.month}-${p.day}`, h: `${p.hour}:${p.minute}` } }
+  return { d: s.slice(0, 10), h: s.slice(11, 16) };
+}
+const esHora = h => /^([01]\d|2[0-3]):[0-5]\d$/.test(h || '');
+// Fecha para Notion con hora opcional (Chihuahua es UTC-6 todo el año)
+function fechaNotion(inicio, fin, hora, horaFin) {
+  const f = fin && fin > inicio ? fin : inicio;
+  if (!esHora(hora)) return { start: inicio, ...(f !== inicio ? { end: f } : {}) };
+  const dt = (d, h) => `${d}T${h}:00-06:00`;
+  return { start: dt(inicio, hora), ...(esHora(horaFin) ? { end: dt(f, horaFin) } : f !== inicio ? { end: dt(f, hora) } : {}) };
+}
 const MES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const corto = s => { const [, m, d] = s.split('-').map(Number); return `${d} ${MES3[m - 1]}` };
 
@@ -309,7 +324,7 @@ async function grupos(env) {
   OPCIONES = (st.options || []).map(o => ({ name: o.name, color: o.color, grupo: g[o.name] || '' }));
   GRUPOS = g; GRUPOS_AT = Date.now(); return g;
 }
-const cmpKeys = ['titulo', 'inicio', 'fin', 'notas', 'estado', 'notionStatus', 'notionUrl', 'notionDone', 'categoria'];
+const cmpKeys = ['titulo', 'inicio', 'fin', 'notas', 'estado', 'notionStatus', 'notionUrl', 'notionDone', 'categoria', 'hora', 'horaFin'];
 const nid = pgId => 'N' + pgId.replace(/-/g, '');
 function mapPagina(pg, prev, G) {
   const HOY = hoy(), isComplete = s => (G[s] || '').includes('complete'), isProgress = s => s === 'Started' || (G[s] || '').includes('progress');
@@ -318,7 +333,8 @@ function mapPagina(pg, prev, G) {
   const fecha = Object.values(pr).find(x => x.type === 'date')?.date;
   const desc = Object.values(pr).find(x => x.type === 'rich_text');
   const status = pr[STATUS_PROP]?.status?.name || '';
-  let ini = fecha?.start?.slice(0, 10) || '', fin = (fecha?.end || fecha?.start || '').slice(0, 10);
+  const dI = localDT(fecha?.start), dF = localDT(fecha?.end);
+  let ini = dI.d, fin = dF.d || dI.d;
   if (!ini) { ini = status === STATUS_HOY ? HOY : dayOf(new Date(pg.created_time)); fin = ini }
   if (!fin || fin < ini) fin = ini;
   let est;
@@ -326,7 +342,7 @@ function mapPagina(pg, prev, G) {
   else if (isComplete(status)) est = 'Completada';
   else if (status === STATUS_HOY) est = prev?.estado && prev.estado !== 'Completada' ? prev.estado : 'Pendiente';
   else est = isProgress(status) ? 'En curso' : 'Pendiente';
-  const data = { id: nid(pg.id), titulo, inicio: ini, fin, notas: plain(desc?.rich_text), categoria: 'trabajo', estado: est, fuente: 'notion', notionId: pg.id, notionUrl: pg.url, notionStatus: status, notionDone: isComplete(status) ? true : !!(prev?.notionDone && est === 'Completada') };
+  const data = { id: nid(pg.id), titulo, inicio: ini, fin, notas: plain(desc?.rich_text), categoria: 'trabajo', estado: est, fuente: 'notion', notionId: pg.id, notionUrl: pg.url, notionStatus: status, notionDone: isComplete(status) ? true : !!(prev?.notionDone && est === 'Completada'), hora: dI.h, horaFin: dI.h ? dF.h : '' };
   if (prev && cmpKeys.every(k => JSON.stringify(prev[k] ?? '') === JSON.stringify(data[k] ?? ''))) return null;
   if (!prev) { data.tipo = 'simple'; data.etapas = [] }
   return { set: `${ROOT}/actividades/${data.id}`, data, merge: true, stamp: true };
@@ -456,15 +472,18 @@ async function agregar(env, u, req) {
   try { return txt(await crearItem(env, cfg, { para, texto, fecha, tipo: q('tipo') })) } catch (e) { return txt(e.message, 500) }
 }
 // Núcleo compartido: atajos (/agregar) y cola "Entrada". Devuelve el texto de confirmación o lanza error.
-async function crearItem(env, cfg, { para, texto, fecha, tipo: tipoIn }) {
+async function crearItem(env, cfg, { para, texto, fecha, tipo: tipoIn, fin: finIn, hora: horaIn, horaFin: horaFinIn }) {
+  const fin = /^\d{4}-\d{2}-\d{2}$/.test(finIn || '') && finIn > fecha ? finIn : fecha;
+  const hora = esHora(horaIn) ? horaIn : '', horaFin = hora && esHora(horaFinIn) ? horaFinIn : '';
+  const cuando = corto(fecha) + (fin !== fecha ? ' → ' + corto(fin) : '') + (hora ? ' ' + hora + (horaFin ? '–' + horaFin : '') : '');
   const q = k => (k === 'tipo' ? tipoIn : undefined);
   const txt = m => m;
   if (para.startsWith('trab') || para.startsWith('notion')) {
     await grupos(env); const st = (OPCIONES.find(o => norm(o.name) === norm(q('tipo'))) || {}).name || STATUS_HOY;
-    const pg = await notion(env, 'pages', 'POST', { parent: { database_id: DB_ID }, properties: { Tarea: { title: [{ text: { content: texto.slice(0, 1900) } }] }, [STATUS_PROP]: { status: { name: st } }, Fecha: { date: { start: fecha } } } });
+    const pg = await notion(env, 'pages', 'POST', { parent: { database_id: DB_ID }, properties: { Tarea: { title: [{ text: { content: texto.slice(0, 1900) } }] }, [STATUS_PROP]: { status: { name: st } }, Fecha: { date: fechaNotion(fecha, fin, hora, horaFin) } } });
     const w = mapPagina(pg, null, await grupos(env)); if (w) await new DB(env).commit([w]);
     await avisarNueva(env, texto, 'Notion', fecha);
-    return txt(`✓ Notion · ${st} · ${corto(fecha)}`);
+    return txt(`✓ Notion · ${st} · ${cuando}`);
   }
   if (para.startsWith('elia') || para.startsWith('plan')) {
     {
@@ -475,15 +494,23 @@ async function crearItem(env, cfg, { para, texto, fecha, tipo: tipoIn }) {
         await avisarNueva(env, texto, 'Elia · pendiente', fecha);
         return txt(`✓ Pendiente de Elia · ${corto(fecha)}`);
       }
-      await S.crear('eventos', { title: texto, type: tipo, date: fecha, endDate: null, allDay: true, time: '', endTime: '', repeat: 'no', planId: null, place: '', note: '', remind: ['7d', '1d', '0d', '1h'], createdBy: S.uid, createdAt: now, updatedAt: now });
+      await S.crear('eventos', { title: texto, type: tipo, date: fecha, endDate: fin !== fecha ? fin : null, allDay: !hora || fin !== fecha, time: fin !== fecha ? '' : hora, endTime: fin !== fecha ? '' : horaFin, repeat: 'no', planId: null, place: '', note: '', remind: ['7d', '1d', '0d', '1h'], createdBy: S.uid, createdAt: now, updatedAt: now });
       await avisarNueva(env, texto, 'Elia', fecha);
-      return txt(`✓ Elia · ${corto(fecha)}`);
+      return txt(`✓ Elia · ${cuando}`);
     }
   }
-  const id = 'A' + Date.now().toString(36).toUpperCase();
-  await new DB(env).commit([{ set: `${ROOT}/actividades/${id}`, data: { id, titulo: texto, inicio: fecha, fin: fecha, estado: 'Pendiente', tipo: 'simple', notas: '', categoria: pick(MIS_CATS, q('tipo')) || '', icono: '', orden: '', fuente: 'atajo', etapas: [] }, stamp: true }]);
+  const id = 'A' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 4).toUpperCase();   // + 2 letras: dos filas en el mismo milisegundo no chocan
+  await new DB(env).commit([{ set: `${ROOT}/actividades/${id}`, data: { id, titulo: texto, inicio: fecha, fin, hora, horaFin, estado: 'Pendiente', tipo: 'simple', notas: '', categoria: pick(MIS_CATS, q('tipo')) || '', icono: '', orden: '', fuente: 'atajo', etapas: [] }, stamp: true }]);
   await avisarNueva(env, texto, 'Personal', fecha);
-  return txt(`✓ Personal · ${corto(fecha)}`);
+  return txt(`✓ Personal · ${cuando}`);
+}
+
+// Notas + lista de avances (para que se vean en Agenda combinada). Ej.: "Avances (1/3):\n1. ✓ Comprar · hecho 26 nov\n2. ○ Llenar · meta 22 nov"
+function notasConAvances(a) {
+  const e = etapas(a), base = a.notas || '';
+  if (!e.length) return base;
+  const lin = e.map((x, i) => `${i + 1}. ${x.completada ? '✓' : '○'} ${x.titulo || '(sin título)'}${x.completada && x.completadaEn ? ' · hecho ' + corto(x.completadaEn) : x.fecha ? ' · meta ' + corto(x.fecha) : ''}`);
+  return (base ? base + '\n' : '') + `Avances (${e.filter(x => x.completada).length}/${e.length}):\n` + lin.join('\n');
 }
 
 // ---------- Agenda combinada → Notion (para que Claude la lea) ----------
@@ -497,7 +524,7 @@ async function agendaFuentes(env) {
   for (const a of acts) {
     if (!a.inicio || a.inicio > hasta || a.fuente === 'elia') continue;
     const trab = a.fuente === 'notion';
-    items.push({ key: (trab ? 'T' : 'P') + a.id, origen: trab ? 'Trabajo' : 'Personal', titulo: a.titulo || '(sin título)', inicio: a.inicio, fin: a.fin || a.inicio, hecho: estado(a) === 'Completada', notas: a.notas || '' });
+    items.push({ key: (trab ? 'T' : 'P') + a.id, origen: trab ? 'Trabajo' : 'Personal', titulo: a.titulo || '(sin título)', inicio: a.inicio, fin: a.fin || a.inicio, hecho: estado(a) === 'Completada', notas: notasConAvances(a), hora: esHora(a.hora) ? a.hora : '', horaFin: esHora(a.hora) && esHora(a.horaFin) ? a.horaFin : '' });
   }
   const main = JSON.parse((await env.KV.get('atajos')) || '{}');
   if (main.elia) {
@@ -513,14 +540,15 @@ async function agendaFuentes(env) {
 }
 const agendaProps = it => ({
   'Título': { title: [{ text: { content: String(it.titulo).slice(0, 1900) } }] },
-  'Fecha': { date: { start: it.hora ? `${it.inicio}T${it.hora}:00-06:00` : it.inicio, ...(it.fin && it.fin !== it.inicio ? { end: it.hora ? `${it.fin}T${it.horaFin || it.hora}:00-06:00` : it.fin } : {}) } },
+  'Fecha': { date: { start: it.hora ? `${it.inicio}T${it.hora}:00-06:00` : it.inicio, ...((it.fin && it.fin !== it.inicio) || (it.hora && it.horaFin) ? { end: it.hora ? `${it.fin || it.inicio}T${it.horaFin || it.hora}:00-06:00` : it.fin } : {}) } },
   'Origen': { select: { name: it.origen } },
   'Estado': { select: { name: it.hecho ? 'Hecho' : 'Pendiente' } },
   'ID origen': { rich_text: [{ text: { content: it.key } }] },
   'Notas': { rich_text: it.notas ? [{ text: { content: String(it.notas).slice(0, 1900) } }] : [] },
 });
 const txtRT = rt => (rt || []).map(t => t.plain_text ?? t.text?.content ?? '').join('').trim();
-const fechaCorta = s => String(s || '').slice(0, 16);
+/* Notion puede devolver la hora en otra zona ("…Z"): se compara el instante, no el texto */
+const fechaCorta = s => { s = String(s || ''); if (s.length <= 10) return s; const t = Date.parse(s); return isNaN(t) ? s.slice(0, 16) : new Date(t).toISOString().slice(0, 16) };
 const agendaCambio = (pr, p) => txtRT(pr['Título']?.title) !== txtRT(p['Título'].title) || fechaCorta(pr['Fecha']?.date?.start) !== fechaCorta(p['Fecha'].date.start) || fechaCorta(pr['Fecha']?.date?.end) !== fechaCorta(p['Fecha'].date.end) || (pr['Origen']?.select?.name || '') !== p['Origen'].select.name || (pr['Estado']?.select?.name || '') !== p['Estado'].select.name || txtRT(pr['Notas']?.rich_text) !== txtRT(p['Notas'].rich_text);
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 async function agendaSync(env) {
@@ -553,33 +581,136 @@ async function agendaSync(env) {
 // (Personal → Firestore, Trabajo → Task Tracker de Notion, Elia → Nuestros Planes) y la fila queda Importada o Error.
 // Las de Elia las crea Claude como "Por aprobar": Diego las pasa a "Nueva" para autorizarlas.
 const ENTRADA_DB = '433ec8e8bd53812788b6e4e5d517e73a';
-// Acciones sobre tareas PERSONALES ya existentes (el "ID origen" sale de Agenda combinada: P + id). Solo Mover, Completar, Reabrir y Renombrar.
+// Acciones sobre cosas que ya existen. El "ID origen" sale de Agenda combinada (P + id = personal, T + id = trabajo de Notion)
+// o, para post-its, de la acción "Ver post-its".
+//  · Mover · Completar · Reabrir · Renombrar · Cambiar fechas · Hora · Quitar hora → solo personales (P)
+//    (Fecha con hora en Crear, Mover, Cambiar fechas u Hora = hora de inicio; la hora del fin del rango = hora de término)
+//  · Agregar avance · Marcar avance · Desmarcar avance · Mover avance → personales (P) y de trabajo (T); los avances viven en el tracker
+//  · Crear post-it · Editar post-it · Ver post-its
+// Nunca borra nada.
 const difDias = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
-async function accionItem(env, accion, idOrigen, fecha, titulo) {
+const esDia = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+const ACC_AVANCE = ['Agregar avance', 'Marcar avance', 'Desmarcar avance', 'Mover avance'];
+const ACC_HORA = ['Hora', 'Quitar hora'];
+const ACC_POSTIT = ['Crear post-it', 'Editar post-it', 'Ver post-its'];
+const POST_COLORES = { amarillo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', naranja: '#fed7aa' };
+const colorDe = t => { const k = norm(t); if (!k) return ''; const c = POST_COLORES[k] || Object.values(POST_COLORES).find(v => v === k); if (!c) throw new Error('Color no válido: usa amarillo, verde, azul, rosa o naranja'); return c };
+const nombreColor = hex => Object.keys(POST_COLORES).find(k => POST_COLORES[k] === hex) || 'amarillo';
+const autoEstado = st => { const d = st.filter(s => s.completada).length; return st.length && d === st.length ? 'Completada' : d > 0 ? 'En curso' : 'Pendiente' };
+// Busca un avance por número ("3" o "#3") o por nombre (sin importar mayúsculas ni acentos; si no es exacto, que el texto sea parte de un solo avance)
+function buscarAvance(st, ref) {
+  const r = String(ref || '').trim(); if (!r) throw new Error('Falta el avance en "Título" (nombre o número)');
+  if (!st.length) throw new Error('Esa tarea no tiene avances');
+  const lista = () => st.map((x, i) => `${i + 1}. ${x.titulo}`).join(' · ').slice(0, 400);
+  const m = r.match(/^#?\s*(\d{1,3})$/);
+  if (m) { const i = Number(m[1]) - 1; if (i < 0 || i >= st.length) throw new Error(`No hay avance #${m[1]}. Avances: ${lista()}`); return i }
+  const k = norm(r), ex = st.map((x, i) => [norm(x.titulo), i]).filter(([t]) => t === k);
+  if (ex.length === 1) return ex[0][1];
+  const par = st.map((x, i) => [norm(x.titulo), i]).filter(([t]) => t.includes(k));
+  if (ex.length > 1 || par.length > 1) throw new Error(`"${r}" coincide con varios avances; usa el número. Avances: ${lista()}`);
+  if (par.length === 1) return par[0][1];
+  throw new Error(`No encontré el avance "${r}". Avances: ${lista()}`);
+}
+// Cambios de una acción sobre una tarea ya leída (sin tocar la base). Devuelve { data, msg }.
+function cambioTarea(accion, a, { titulo, fecha, fin, hora, horaFin, hoyS, idBase }) {
+  /* Si la Fecha de la fila trae hora, Mover y Cambiar fechas también la ponen; si trae solo el día, la hora de la tarea se queda igual */
+  const hTxt = (h, hf) => h ? ' ' + h + (hf ? '–' + hf : '') : '';
+  const conHora = (data, msg) => esHora(hora) ? { data: { ...data, hora, horaFin: esHora(horaFin) ? horaFin : '' }, msg: msg + hTxt(hora, esHora(horaFin) ? horaFin : '') } : { data, msg };
+  const st = etapas(a).map(x => ({ id: x.id || '', titulo: x.titulo || '', fecha: x.fecha || '', completada: !!x.completada, completadaEn: x.completadaEn || '' }));
+  const conAvances = a.tipo === 'tracker' && st.length;
+  const conEtapas = (lista, msg) => ({ data: { etapas: lista, tipo: 'tracker', estado: autoEstado(lista) }, msg: `${msg} · ${autoEstado(lista)} ${lista.filter(x => x.completada).length}/${lista.length}` });
+  if (accion === 'Mover') {
+    if (!esDia(fecha)) throw new Error('Mover necesita una Fecha (día)');
+    const dur = a.inicio && a.fin ? Math.max(0, difDias(a.inicio, a.fin)) : 0;
+    return conHora({ inicio: fecha, fin: addDays(fecha, dur) }, `✓ Movida a ${corto(fecha)}${dur ? ' (' + (dur + 1) + ' días)' : ''}`);
+  }
+  if (accion === 'Hora') {
+    if (!esDia(fecha) || !esHora(hora)) throw new Error('Hora necesita Fecha con hora (ej. 14 dic 9:30; con fin 9:30 → 11:00)');
+    const dur = a.inicio && a.fin ? Math.max(0, difDias(a.inicio, a.fin)) : 0, mueve = fecha !== a.inicio;
+    return conHora(mueve ? { inicio: fecha, fin: addDays(fecha, dur) } : {}, `✓ Hora${mueve ? ' y movida a ' + corto(fecha) : ''}:`);
+  }
+  if (accion === 'Quitar hora') { if (!a.hora) return { data: null, msg: '= No tenía hora' }; return { data: { hora: '', horaFin: '' }, msg: '✓ Sin hora (todo el día)' } }
+  if (accion === 'Cambiar fechas') {
+    if (!esDia(fecha)) throw new Error('Cambiar fechas necesita Fecha: un día o un rango (inicio → fin)');
+    const f = esDia(fin) ? fin : fecha; if (f < fecha) throw new Error('El fin es antes del inicio');
+    const fuera = st.filter(x => !x.completada && x.fecha && (x.fecha < fecha || x.fecha > f)).length;
+    return conHora({ inicio: fecha, fin: f }, `✓ Fechas: ${corto(fecha)}${f !== fecha ? ' → ' + corto(f) : ''}${fuera ? ` (ojo: ${fuera} avance${fuera > 1 ? 's' : ''} pendiente${fuera > 1 ? 's' : ''} con meta fuera del rango)` : ''}`);
+  }
+  if (accion === 'Completar') { if (conAvances) throw new Error('Tiene avances (etapas): usa "Marcar avance" o complétala en la app'); return { data: { estado: 'Completada' }, msg: '✓ Completada' } }
+  if (accion === 'Reabrir') { if (conAvances) throw new Error('Tiene avances (etapas): usa "Desmarcar avance" o reábrela en la app'); return { data: { estado: 'Pendiente' }, msg: '✓ Reabierta' } }
+  if (accion === 'Renombrar') { if (!titulo) throw new Error('Falta el título nuevo'); return { data: { titulo: titulo.slice(0, 500) }, msg: '✓ Renombrada' } }
+  if (accion === 'Agregar avance') {
+    if (!titulo) throw new Error('Falta el nombre del avance en "Título"');
+    if (fecha && !esDia(fecha)) throw new Error('Fecha no válida');
+    const meta = fecha || a.fin || a.inicio || hoyS;
+    /* Si la tarea era simple, se vuelve tracker y su estado sale de los avances (igual que en la app) */
+    const nuevo = { id: `${idBase}-${st.length + 1}-${Math.random().toString(36).slice(2, 6)}`, titulo: titulo.slice(0, 300), fecha: meta, completada: false, completadaEn: '' };
+    return conEtapas(st.concat(nuevo), `✓ Avance #${st.length + 1} agregado (meta ${corto(meta)})`);
+  }
+  if (accion === 'Marcar avance' || accion === 'Desmarcar avance' || accion === 'Mover avance') {
+    const i = buscarAvance(st, titulo), x = st[i];
+    if (accion === 'Marcar avance') {
+      if (fecha && !esDia(fecha)) throw new Error('Fecha no válida');
+      if (x.completada) return { data: null, msg: `= El avance #${i + 1} ya estaba hecho` };
+      x.completada = true; x.completadaEn = fecha || hoyS;
+      return conEtapas(st, `✓ Avance #${i + 1} "${x.titulo}" hecho ${corto(x.completadaEn)}`);
+    }
+    if (accion === 'Desmarcar avance') {
+      if (!x.completada) return { data: null, msg: `= El avance #${i + 1} ya estaba pendiente` };
+      x.completada = false; x.completadaEn = '';
+      return conEtapas(st, `✓ Avance #${i + 1} "${x.titulo}" otra vez pendiente`);
+    }
+    if (!esDia(fecha)) throw new Error('Mover avance necesita una Fecha (día)');
+    x.fecha = fecha;
+    const fuera = fecha < (a.inicio || fecha) || fecha > (a.fin || a.inicio || fecha);
+    return conEtapas(st, `✓ Avance #${i + 1} "${x.titulo}" con meta ${corto(fecha)}${fuera ? ' (ojo: fuera del rango de la tarea)' : ''}`);
+  }
+  throw new Error('Acción desconocida: ' + accion);
+}
+async function accionItem(env, accion, idOrigen, fecha, titulo, fin, hora, horaFin) {
   const k = String(idOrigen || '').trim();
   if (!k) throw new Error('Falta "ID origen" (cópialo de Agenda combinada)');
-  if (k[0] === 'T') throw new Error('Es tarea de Trabajo: edítala directo en el Task Tracker de Notion');
+  const avance = ACC_AVANCE.includes(accion);
+  if (k[0] === 'T' && !avance) throw new Error('Es tarea de Trabajo: edítala directo en el Task Tracker de Notion');
   if (k[0] === 'E') throw new Error('Es de Elia: solo se puede crear, no cambiar desde aquí');
-  if (k[0] !== 'P') throw new Error('ID origen no válido');
+  if (k[0] !== 'P' && k[0] !== 'T') throw new Error('ID origen no válido');
   const id = k.slice(1), db = new DB(env), path = `${ROOT}/actividades/${id}`, a = await db.get(path);
   if (!a) throw new Error('No encontré esa tarea en el tracker');
-  if (a.fuente === 'notion' || a.fuente === 'elia') throw new Error('Esa tarea viene de Notion o de Elia, no es personal');
-  let data, msg;
-  if (accion === 'Mover') {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha || '')) throw new Error('Mover necesita una Fecha (día)');
-    const dur = a.inicio && a.fin ? Math.max(0, difDias(a.inicio, a.fin)) : 0;
-    data = { inicio: fecha, fin: addDays(fecha, dur) }; msg = `✓ Movida a ${corto(fecha)}${dur ? ' (' + (dur + 1) + ' días)' : ''}`;
-  } else if (accion === 'Completar') {
-    if (a.tipo === 'tracker' && etapas(a).length) throw new Error('Tiene avances (etapas): complétala en la app');
-    data = { estado: 'Completada' }; msg = '✓ Completada';
-  } else if (accion === 'Reabrir') {
-    if (a.tipo === 'tracker' && etapas(a).length) throw new Error('Tiene avances (etapas): reábrela en la app');
-    data = { estado: 'Pendiente' }; msg = '✓ Reabierta';
-  } else if (accion === 'Renombrar') {
-    if (!titulo) throw new Error('Falta el título nuevo'); data = { titulo: titulo.slice(0, 500) }; msg = '✓ Renombrada';
-  } else throw new Error('Acción desconocida: ' + accion);
-  await db.commit([{ set: path, data, merge: true, stamp: true }]);
+  if (a.fuente === 'elia') throw new Error('Esa tarea es de Elia, no se cambia desde aquí');
+  if (k[0] === 'P' && a.fuente === 'notion') throw new Error('Esa tarea viene de Notion: usa su ID que empieza con T');
+  if (k[0] === 'T' && a.fuente !== 'notion') throw new Error('Esa tarea no viene de Notion: usa su ID que empieza con P');
+  const { data, msg } = cambioTarea(accion, a, { titulo, fecha, fin, hora, horaFin, hoyS: hoy(), idBase: a.id || id });
+  if (data) await db.commit([{ set: path, data, merge: true, stamp: true }]);
   return msg + ' · ' + (a.titulo || '').slice(0, 60);
+}
+// Post-its (colección postits): mismo formato que la app { texto, color, creado }
+async function accionPostit(env, accion, { idOrigen, texto, tipo }) {
+  const db = new DB(env);
+  if (accion === 'Ver post-its') {
+    const ps = (await db.query({ col: 'postits', fields: ['texto', 'color', 'creado', 'orden'] }))
+      .sort((x, y) => (Number.isFinite(x.orden) ? x.orden : 1e6) - (Number.isFinite(y.orden) ? y.orden : 1e6) || (x.creado || 0) - (y.creado || 0));
+    if (!ps.length) return 'Sin post-its';
+    return `${ps.length} post-its:\n` + ps.map(p => `${p.id} · ${nombreColor(p.color)} · ${String(p.texto || '(vacío)').replace(/\s*\n\s*/g, ' / ').slice(0, 140)}`).join('\n');
+  }
+  const color = colorDe(tipo);
+  if (accion === 'Crear post-it') {
+    if (!texto) throw new Error('Falta el texto del post-it (Título y/o Notas)');
+    const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4);
+    await db.commit([{ set: `${ROOT}/postits/${id}`, data: { texto: texto.slice(0, 5000), color: color || POST_COLORES.amarillo, creado: Date.now() } }]);
+    return `✓ Post-it creado (${id}, ${nombreColor(color || POST_COLORES.amarillo)})`;
+  }
+  if (accion === 'Editar post-it') {
+    const id = String(idOrigen || '').trim();
+    if (!id) throw new Error('Falta "ID origen" del post-it (sale en "Ver post-its")');
+    if (!/^[\w-]{1,80}$/.test(id)) throw new Error('ID de post-it no válido');
+    const p = await db.get(`${ROOT}/postits/${id}`);
+    if (!p) throw new Error('No encontré ese post-it');
+    const data = {}; if (texto) data.texto = texto.slice(0, 5000); if (color) data.color = color;
+    if (!Object.keys(data).length) throw new Error('No hay nada que cambiar: pon texto nuevo y/o color en Tipo');
+    await db.commit([{ set: `${ROOT}/postits/${id}`, data, merge: true }]);
+    return `✓ Post-it editado${data.texto ? ' (texto)' : ''}${data.color ? ' (color ' + nombreColor(data.color) + ')' : ''}`;
+  }
+  throw new Error('Acción desconocida: ' + accion);
 }
 async function entradaSync(env, max = 3) {
   const r = await notion(env, `databases/${ENTRADA_DB}/query`, 'POST', { page_size: max, filter: { property: 'Estado', select: { equals: 'Nueva' } } });
@@ -591,13 +722,16 @@ async function entradaSync(env, max = 3) {
     let estado = 'Importada', resultado;
     try {
       const accion = P['Acción']?.select?.name || 'Crear';
-      if (accion !== 'Crear') { resultado = await accionItem(env, accion, plain(P['ID origen']?.rich_text), (P['Fecha']?.date?.start || '').slice(0, 10), accion === 'Renombrar' ? texto : ''); out.importadas++ }
+      const dI = localDT(P['Fecha']?.date?.start), dF = localDT(P['Fecha']?.date?.end), notas = plain(P['Notas']?.rich_text);
+      const fIni = dI.d, fFin = dF.d, hIni = dI.h, hFin = dI.h ? dF.h : '';
+      if (ACC_POSTIT.includes(accion)) { resultado = await accionPostit(env, accion, { idOrigen: plain(P['ID origen']?.rich_text), texto: [texto, notas].filter(Boolean).join('\n'), tipo: plain(P['Tipo']?.rich_text) }); out.importadas++ }
+      else if (accion !== 'Crear') { resultado = await accionItem(env, accion, plain(P['ID origen']?.rich_text), fIni, accion === 'Renombrar' || ACC_AVANCE.includes(accion) ? texto : '', fFin, hIni, hFin); out.importadas++ }
       else {
       if (!texto) throw new Error('Fila sin título');
-      resultado = await crearItem(env, cfg, { para, texto, fecha: fechaDe((P['Fecha']?.date?.start || '').slice(0, 10)), tipo: plain(P['Tipo']?.rich_text) });
+      resultado = await crearItem(env, cfg, { para, texto, fecha: fechaDe(fIni), fin: fFin, hora: hIni, horaFin: hFin, tipo: plain(P['Tipo']?.rich_text) });
       out.importadas++; }
     } catch (e) { estado = 'Error'; resultado = String(e.message || e).slice(0, 500); out.errores++ }
-    await notion(env, 'pages/' + pg.id, 'PATCH', { properties: { Estado: { select: { name: estado } }, Resultado: { rich_text: [{ text: { content: resultado } }] } } });
+    await notion(env, 'pages/' + pg.id, 'PATCH', { properties: { Estado: { select: { name: estado } }, Resultado: { rich_text: [{ text: { content: String(resultado).slice(0, 1990) } }] } } });
   }
   return out;
 }
@@ -643,7 +777,7 @@ export default {
       if (u.pathname === '/notion-crear' && req.method === 'POST') {   // nueva tarea en el Task Tracker de Notion
         const b = await req.json(); if (!b.titulo) return json({ ok: false, error: 'Falta título' }, 400);
         const props = { Tarea: { title: [{ text: { content: String(b.titulo).slice(0, 1900) } }] }, [STATUS_PROP]: { status: { name: b.status || STATUS_HOY } } };
-        if (b.inicio) props.Fecha = { date: { start: b.inicio, ...(b.fin && b.fin !== b.inicio ? { end: b.fin } : {}) } };
+        if (b.inicio) props.Fecha = { date: fechaNotion(b.inicio, b.fin, b.hora, b.horaFin) };
         if (b.notas) props['Descripción'] = { rich_text: [{ text: { content: String(b.notas).slice(0, 1900) } }] };
         const pg = await notion(env, 'pages', 'POST', { parent: { database_id: DB_ID }, properties: props });
         const w = mapPagina(pg, null, await grupos(env)); if (w) await new DB(env).commit([w]);
@@ -660,7 +794,7 @@ export default {
       if (u.pathname === '/notion-fecha' && req.method === 'POST') {   // mover o extender las fechas de una tarea de Notion
         const b = await req.json(); if (!b.notionId || !b.inicio) return json({ ok: false, error: 'Faltan datos' }, 400);
         const fin = b.fin && b.fin > b.inicio ? b.fin : b.inicio;
-        const pg = await notion(env, 'pages/' + b.notionId, 'PATCH', { properties: { Fecha: { date: { start: b.inicio, ...(fin !== b.inicio ? { end: fin } : {}) } } } });
+        const pg = await notion(env, 'pages/' + b.notionId, 'PATCH', { properties: { Fecha: { date: fechaNotion(b.inicio, fin, b.hora, b.horaFin) } } });
         const db = new DB(env), path = `${ROOT}/actividades/${nid(pg.id)}`, G = await grupos(env);
         const prev = await db.get(path);
         const w = mapPagina(pg, prev ? { ...prev, notionStatus: '' } : null, G); if (w) await db.commit([w]);
