@@ -720,6 +720,30 @@ html[data-glass=limpio] .glass{background:var(--card);backdrop-filter:none;-webk
 .wki.fi svg{flex:none;margin-top:1px}
 @media (min-width:900px){.foco{gap:12px}.fcol{padding:10px;min-height:420px}.wki.fi{font-size:16px;padding:10px 12px}.fhead b{font-size:20px}
   .bar{font-size:14.5px!important;height:25px!important;line-height:25px!important}:root{--laneH:26px}.day{min-height:140px}.cal.wrap .bar{height:auto!important;line-height:1.25!important}.dow{font-size:13px}.wki{font-size:16px}}
+/* Atrasadas: globito en Lista y conteo en el filtro */
+.tabs button .tbadge{position:absolute;top:5px;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:var(--red,#ef4444);color:#fff;font-size:10.5px;font-weight:800;line-height:17px;text-align:center;letter-spacing:0;pointer-events:none}
+.chip .cbad{display:inline-block;margin-left:4px;min-width:16px;padding:0 4px;border-radius:8px;background:var(--red,#ef4444);color:#fff;font-size:10.5px;line-height:16px;text-align:center}
+/* Cumpleaños */
+.day{position:relative}
+.day .cmk{position:absolute;top:4px;right:4px;width:13px;height:13px;color:#ec4899;pointer-events:none}
+.day .cmk svg{width:13px;height:13px;stroke-width:2.2}
+.wki.cumi{background:color-mix(in srgb,#ec4899 18%,var(--card));color:var(--ink)}.wki.cumi svg{color:#ec4899}
+.cumday{display:flex;gap:10px;align-items:flex-start;margin:10px 0 4px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,#ec4899 14%,var(--card));color:var(--ink)}
+.cumday>svg{flex:none;width:22px;height:22px;color:#ec4899}
+.cumday button{display:block;text-align:left;font:inherit;color:inherit;padding:1px 0}
+.cumday small{color:var(--mut)}
+.cumn{font-size:12px;font-weight:700;color:var(--mut);margin-left:2px}
+.cumbars{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;align-items:end;height:54px;margin:10px 2px 4px}
+.cumbars>div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px}
+.cumbars i{display:block;width:100%;min-height:2px;border-radius:4px 4px 2px 2px;background:#ec4899;opacity:.85}
+.cumbars small{font-size:9.5px;color:var(--mut);font-weight:700}
+.cumsec{font-size:11.5px;font-weight:800;color:var(--mut);margin:12px 4px 4px;text-transform:uppercase;letter-spacing:.4px}
+.cumrow{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:8px 6px;border-radius:12px;font:inherit;color:var(--ink)}
+.cumrow:active{background:var(--soft)}
+.cumrow.soon .cumd{background:#ec4899;color:#fff}
+.cumd{flex:none;width:42px;height:42px;border-radius:12px;background:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.cumd b{font-size:16px}.cumd small{font-size:10px;font-weight:700;opacity:.8}
+.cumrow .t{min-width:0}.cumrow .t b{display:block;font-size:14.5px}.cumrow .t small{color:var(--mut);font-size:12px}
 </style>
 </head>
 <body>
@@ -727,7 +751,7 @@ html[data-glass=limpio] .glass{background:var(--card);backdrop-filter:none;-webk
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.20.2</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.21.0</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnFilt" aria-label="Mostrar u ocultar filtros" title="Mostrar u ocultar filtros"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
     <button class="rnd glass" id="btnPip" aria-label="Ventana flotante de hoy" title="Ventana flotante de hoy"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></button>
@@ -995,8 +1019,8 @@ function mdots(a){const{st,n}=prog(a);if(!n)return'';const last=st.reduce((m,s,i
   const p=prog(a);
   return`<div class="mdot">${st.map((s,i)=>`<i class="${s.completada?'on':''}" style="${i<=last?'':''}"></i>`).join('')}</div><div class="mini mbar" style="--c:${colorOf(a)}"><i style="width:${p.pct}%"></i></div>`}
 /* Barra lateral: Tareas (día + notas) o Post-its */
-function sideHTML(){const sw=S.sside==='pos'?'pos':'tar';
-  return`<div class="mseg sidesw"><button data-sside="tar" class="${sw==='tar'?'on':''}">Tareas</button><button data-sside="pos" class="${sw==='pos'?'on':''}">Post-its</button></div>`+(sw==='tar'?dayPanel()+notesCard():postitsCard())}
+function sideHTML(){const hasC=typeof cumplesCard==='function',sw=S.sside==='pos'?'pos':S.sside==='cum'&&hasC?'cum':'tar';
+  return`<div class="mseg sidesw"><button data-sside="tar" class="${sw==='tar'?'on':''}">Tareas</button><button data-sside="pos" class="${sw==='pos'?'on':''}">Post-its</button>${hasC?`<button data-sside="cum" class="${sw==='cum'?'on':''}">Cumples</button>`:''}</div>`+(sw==='tar'?dayPanel()+notesCard():sw==='cum'?cumplesCard():postitsCard())}
 function status(a){
   if(isTrk(a)){const{d,n}=prog(a);if(n){if(d===n)return'Completada';if(d>0)return'En curso';}}
   return a.estado;
@@ -1004,10 +1028,11 @@ function status(a){
 const STATES=['Pendiente','En curso','Completada'];
 const stCls=s=>s==='Completada'?'cd':s==='En curso'?'cp':'cn';
 const late=a=>status(a)!=='Completada'&&a.fin&&a.fin<TODAY;
+const lateList=()=>ACTS.filter(a=>a.fuente!=='elia'&&late(a));
 function pill(a){
   const s=status(a);
   if(a.fuente==='elia'&&a.eKind==='evento')return`<span class="pill">${esc(a.eTipo)}</span>`;
-  if(late(a))return`<span class="pill late">Atrasada</span>`;
+  if(late(a)){const k=dd(a.fin,TODAY);return`<span class="pill late" title="Venció el ${sh(a.fin)}">Atrasada · ${k}d</span>`}
   return`<span class="pill ${s==='En curso'?'prog':s==='Completada'?'done':''}">${s}</span>`;
 }
 const code=a=>(a.fuente==='notion'?'NOTION-':a.fuente==='elia'?'ELIA-':'ACT-')+String(a.id).slice(-4).toUpperCase();
@@ -1362,6 +1387,9 @@ function renderNav(){
   }
   const btns=[...tabs.querySelectorAll('[data-v]')];
   btns.forEach(b=>b.classList.toggle('on',b.dataset.v===S.view));
+  /* Globito rojo en Lista con cuántas tareas van atrasadas (sin contar las de Elia) */
+  const lb=tabs.querySelector('[data-v="list"]'),nl=lateList().length;
+  if(lb){let bd=lb.querySelector('.tbadge');if(!bd){bd=document.createElement('b');bd.className='tbadge';lb.append(bd)}bd.textContent=nl>99?'99+':nl;bd.style.display=nl?'':'none';lb.title=nl?`${nl} atrasada${nl===1?'':'s'}`:''}
   const idx=btns.findIndex(b=>b.dataset.v===S.view);
   $('tpill').style.transform=`translateX(calc(var(--tabW) * ${idx}))`;
 }
@@ -1404,6 +1432,7 @@ function render(){agendaPing();
   if(S.hlScroll){S.hlScroll=false;setTimeout(()=>document.querySelector('.bar.hl')?.scrollIntoView({block:'center',behavior:'smooth'}),0)}
   if(S.view==='rut'&&typeof bindRoutines==='function')bindRoutines();
   if(S.view==='prop'&&typeof bindPropositos==='function')bindPropositos();
+  if(S.view==='cal'&&typeof bindCumples==='function')bindCumples();
   const ni=$('nIn');if(ni&&nv){ni.value=nv}if(ni&&nf)ni.focus();
 }
 
@@ -1570,7 +1599,7 @@ function calView(){
     let h=`<div class="week" style="grid-template-rows:var(--numH) repeat(${rows},${S.wrap?'minmax(max(var(--laneH),calc(var(--barFS,10.5px) * 1.3 + 1px)),auto)':'max(var(--laneH),calc(var(--barFS,10.5px) * 1.3 + 1px))'}) 5px">`;
     for(let i=0;i<7;i++){
       const d=addD(ws,i),ds=Y(d);
-      h+=`<button class="day ${!full&&d.getMonth()!==m.getMonth()?'out':''} ${ds===TODAY?'tod':''} ${ds===S.sel?'sel':''}" style="grid-column:${i+1}" data-day="${ds}"><span class="n">${d.getDate()}</span></button>`;
+      h+=`<button class="day ${!full&&d.getMonth()!==m.getMonth()?'out':''} ${ds===TODAY?'tod':''} ${ds===S.sel?'sel':''}" style="grid-column:${i+1}" data-day="${ds}"><span class="n">${d.getDate()}</span>${typeof cumpleMark==='function'?cumpleMark(ds):''}</button>`;
     }
     segs.forEach(({a,c0,c1,l,cl,cr})=>{
       const span=c1-c0+1;
@@ -1614,7 +1643,7 @@ function focoView(){
     const L=ACTS.filter(a=>a.inicio<=ds&&a.fin>=ds).sort(byOrder);
     cols+=`<div class="fcol ${ds===TODAY?'tod':''} ${i===0?'mid':''}">
       <button class="fhead" data-day="${ds}"><small>${REL[ds]||DIAS[d.getDay()]}</small><b>${d.getDate()} ${MES3[d.getMonth()]}</b></button>
-      <div class="fitems">${L.map(a=>{const s=status(a),p=prog(a);
+      <div class="fitems">${(typeof cumpleItems==='function'?cumpleItems(ds):'')+L.map(a=>{const s=status(a),p=prog(a);
         return`<div class="wki fi ${stCls(s)}" style="--c:${colorOf(a)}" data-lp="${esc(a.id)}">${ic(iconOf(a))}<span class="tx">${esc(a.titulo)}</span>${isTrk(a)&&p.n?`<small>${p.d}/${p.n}</small>`:''}${a.fuente==='notion'?'<span class="nbadge sm">N</span>':a.fuente==='elia'?'<span class="nbadge sm eb">E</span>':''}</div>`}).join('')||'<span class="wkempty">—</span>'}</div></div>`;
   }
   return`<div class="calwrap"><div class="card">
@@ -1633,7 +1662,7 @@ function weekView(){
     const L=ACTS.filter(a=>a.inicio<=ds&&a.fin>=ds).sort(byOrder);
     rows+=`<div class="wkd ${ds===TODAY?'tod':''} ${ds===S.sel?'sel':''}">
       <button class="wkdate" data-day="${ds}"><small>${DIAS[d.getDay()].slice(0,3)}</small><b>${d.getDate()}</b></button>
-      <div class="wkitems">${L.map(a=>{const s=status(a),p=prog(a),multi=a.inicio!==a.fin;
+      <div class="wkitems">${(typeof cumpleItems==='function'?cumpleItems(ds):'')+L.map(a=>{const s=status(a),p=prog(a),multi=a.inicio!==a.fin;
         return`<div class="wki ${stCls(s)}" style="--c:${colorOf(a)}" data-lp="${esc(a.id)}">${ic(iconOf(a))}<span class="tx">${esc(a.titulo)}</span>${isTrk(a)&&p.n?`<small>${p.d}/${p.n}</small>`:''}${multi&&a.fin>ds?`<small>→ ${sh(a.fin)}</small>`:''}${a.fuente==='notion'?'<span class="nbadge sm">N</span>':a.fuente==='elia'?'<span class="nbadge sm eb">E</span>':''}</div>`}).join('')||'<span class="wkempty">—</span>'}</div></div>`;
   }
   return`<div class="calwrap"><div class="card">
@@ -1651,7 +1680,7 @@ function dayPanel(){
   const act=list.filter(a=>status(a)!=='Completada').length;
   return`<div class="card dp"><h2>${DIAS[d.getDay()]} ${d.getDate()} de ${MES[d.getMonth()]}</h2>
     <p class="sub">${act} actividad${act===1?'':'es'} activa${act===1?'':'s'} · ${isDesk()?'clic derecho':'mantén presionada'} una para cambiar su estado</p>
-    <div class="dlist" id="dlist">${list.map(a=>rowHTML(a,true)).join('')||'<div class="empty">Nada programado este día</div>'}</div>
+    ${typeof cumpleDayLine==='function'?cumpleDayLine(S.sel):''}<div class="dlist" id="dlist">${list.map(a=>rowHTML(a,true)).join('')||'<div class="empty">Nada programado este día</div>'}</div>
     <button class="dash" data-addday>${ic('plus')} Agregar actividad este día</button></div>`;
 }
 function rowHTML(a,grip){
@@ -1670,21 +1699,24 @@ function listView(){
   /* Las de Elia que se repiten cada semana (p. ej. "lunes de novios") no salen en la lista; sí siguen en el calendario */
   let L=ACTS.filter(a=>!(a.fuente==='elia'&&a.eRepeat==='semanal')&&(!q||(a.titulo+' '+a.notas+' '+CATS[catOf(a)].n).toLowerCase().includes(q)));
   /* Por defecto: desde el lunes de la semana pasada en adelante. Al buscar, muestra todo */
-  if(!q){const t=P(TODAY),lun=addD(t,-((t.getDay()+6)%7)-7),desde=Y(lun);L=L.filter(a=>a.fin>=desde)}
   const f=S.filter;
+  /* Atrasadas: todas, aunque sean de antes de la semana pasada */
+  if(!q&&f!=='late'){const t=P(TODAY),lun=addD(t,-((t.getDay()+6)%7)-7),desde=Y(lun);L=L.filter(a=>a.fin>=desde)}
   if(f==='pend')L=L.filter(a=>status(a)==='Pendiente');
   if(f==='prog')L=L.filter(a=>status(a)==='En curso');
   if(f==='done')L=L.filter(a=>status(a)==='Completada');
   if(f==='trk')L=L.filter(isTrk);
-  if(f==='late')L=L.filter(late);
+  if(f==='late')L=L.filter(a=>a.fuente!=='elia'&&late(a)).sort((a,b)=>a.fin.localeCompare(b.fin));
   if(CATS[f])L=L.filter(a=>catOf(a)===f);
   /* Orden cronológico por día y, dentro de cada día, por prioridad: alarma > pin > en curso > pendiente > resto */
   const rank=a=>a.alarma==='1'?0:isPin(a)?1:status(a)==='En curso'?2:status(a)==='Pendiente'?3:4;
-  L.sort((a,b)=>a.inicio.localeCompare(b.inicio)||rank(a)-rank(b)||a.titulo.localeCompare(b.titulo));
+  if(f==='late')L.sort((a,b)=>a.fin.localeCompare(b.fin)||rank(a)-rank(b)||a.titulo.localeCompare(b.titulo));
+  else L.sort((a,b)=>a.inicio.localeCompare(b.inicio)||rank(a)-rank(b)||a.titulo.localeCompare(b.titulo));
   const open=L.filter(a=>status(a)!=='Completada'),closed=L.filter(a=>status(a)==='Completada');
   const trk=open.filter(isTrk),simple=open.filter(a=>!isTrk(a));
   const used=[...new Set(ACTS.map(catOf))];
-  const chips=[['all','Todas'],['prog','En curso'],['pend','Pendientes'],['trk','Con avances'],['late','Atrasadas'],['done','Completadas']];
+  const nLate=lateList().length;
+  const chips=[['all','Todas'],['prog','En curso'],['pend','Pendientes'],['trk','Con avances'],['late',`Atrasadas${nLate?` <b class="cbad">${nLate}</b>`:''}`],['done','Completadas']];
   return`<div class="search">${ic('search')}<input id="q" placeholder="Buscar actividad" value="${esc(S.q)}"><button class="fbtn" data-cyc>${ic('filter')}</button></div>
   <div class="chips">${chips.map(([k,t])=>`<button class="chip ${f===k?'on':''}" data-f="${k}">${t}</button>`).join('')}
     ${CAT_ORDER.concat('general').filter(k=>used.includes(k)).map(k=>`<button class="chip ${f===k?'on':''}" data-f="${k}" style="--c:${CATS[k].c}"><i class="dt"></i>${CATS[k].n}</button>`).join('')}</div>
@@ -2360,6 +2392,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){
 </script>
 <script src="rutinas.js"></script>
 <script src="propositos.js"></script>
+<script src="cumples.js"></script>
 <script src="elia.js"></script>
 </body>
 </html>

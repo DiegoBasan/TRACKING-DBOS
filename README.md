@@ -5,6 +5,8 @@ App web instalable (PWA) para seguir actividades:
 - **Calendario mensual** con barras de varios días y panel del día.
 - **Lista** con búsqueda y filtros (En curso, Pendientes, Con avances, Atrasadas, Completadas).
 - **Propósitos**: 4º botón del menú de abajo. Metas a corto y mediano plazo con barra de avance, hitos que se marcan (o con % para cursos), fecha meta y notas.
+- **Cumpleaños**: pestaña "Cumples" en el panel del calendario. Lista de amigos y familia (grupo, año opcional, nota), próximos 30 días primero y gráfica de cuántos hay por mes. Salen con un pastel en el día (Mes/Full), como renglón en Semana y 3 días, y con aviso en el panel del día.
+- **Atrasadas**: globito rojo en Lista con cuántas van atrasadas (sin las de Elia). El filtro "Atrasadas" muestra todas (las más viejas primero) y cada una dice cuántos días lleva.
 - **Actividades con avances**: se ven como un tracker de envío (✓ completado · ◉ actual · ● pendiente) con línea de tiempo en el detalle.
 - **Firebase Firestore** (proyecto `diagram-diapp`, colección `tracking-dbos`) en tiempo real y con caché sin internet.
 - **Notificaciones push** (Firebase Cloud Messaging) enviadas por GitHub Actions cada hora.
@@ -25,6 +27,7 @@ tracking-dbos/app/actividades/{id}     { id, titulo, inicio, fin, responsable, e
                                          etapas: [{ id, titulo, fecha, completada, completadaEn }] }
 tracking-dbos/app/propositos/{id}      { id, titulo, plazo: corto|mediano, meta, descripcion, notas, icono, color, activo,
                                          hitos: [{ id, titulo, fecha, hecho, hechoEn, pct? }] }
+tracking-dbos/app/cumples/{id}         { id, nombre, fecha: 'MM-DD', anio, grupo, nota, creado }
 tracking-dbos/app/dispositivos/{id}    { token, resumen, horaResumen, recordatorios, … }
 tracking-dbos/app/enviados/{key}       registro para no repetir avisos
 ```
