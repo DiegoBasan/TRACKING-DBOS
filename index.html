@@ -292,6 +292,37 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
 .prev .ck{width:24px;height:24px;border-radius:50%;border:2px solid var(--mut2);display:grid;place-items:center;flex:none}
 .prev.on .ck{background:var(--ink);border-color:var(--ink);color:var(--inv)}
 .prev .ck svg{width:12px;height:12px;stroke-width:3;opacity:0}.prev.on .ck svg{opacity:1}
+/* ================= PROPÓSITOS ================= */
+.propwrap{max-width:900px;margin:0 auto}
+.psum{display:flex;align-items:center;gap:14px}
+.psum .t b{display:block;font-size:16px;font-weight:800}.psum .t small{color:var(--mut);font-size:12px}
+.rring.big{width:56px;height:56px;background:conic-gradient(var(--green,#22c55e) calc(var(--p)*1%),var(--soft2) 0)}.rring.big span{width:46px;height:46px;font-size:13px}
+.pcard{padding:12px 14px}.pcard.dim{opacity:.55}
+.phead{display:flex;align-items:center;gap:10px;width:100%;text-align:left}
+.phead .t{flex:1;min-width:0}.phead b{display:block;font-size:15px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phead small{display:block;color:var(--mut);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ppct{font-weight:800;font-size:15px;color:var(--c);flex:none}
+.pbar{height:8px;border-radius:5px;background:var(--soft2);margin:10px 0 0;overflow:hidden}
+.pbar i{display:block;height:100%;border-radius:5px;background:var(--c);transition:width .4s}
+.pnext{font-size:12px;color:var(--mut);margin-top:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pnext b{color:var(--ink2);font-weight:700}
+.pcard.done .ppct::after{content:' ✓'}
+.pbody{margin-top:10px}
+.pdesc{font-size:13px;color:var(--ink2);margin:0 2px 8px;line-height:1.4}
+.hrow{display:flex;align-items:flex-start;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line)}
+.hrow .t{flex:1;min-width:0;font-size:14px;line-height:1.3;padding-top:2px}.hrow .t small{display:block;color:var(--mut);font-size:11.5px;margin-top:2px}.hrow .t small.late{color:var(--red)}
+.hrow.on .t>span{color:var(--mut);text-decoration:line-through}
+.hck{width:26px;height:26px;border-radius:50%;border:2px solid var(--mut2);display:grid;place-items:center;flex:none;color:var(--inv)}
+.hck svg{width:14px;height:14px;stroke-width:3;opacity:0}
+.hrow.on .hck{background:var(--c);border-color:var(--c)}.hrow.on .hck svg{opacity:1}
+.hpct{display:flex;align-items:center;gap:8px;margin-top:6px}.hpct input{flex:1;accent-color:var(--c)}.hpct b{font-size:12px;width:36px;text-align:right}
+.padd{display:flex;gap:8px;margin-top:10px}.padd input{flex:1;min-width:0;background:var(--soft);border:0;border-radius:12px;padding:10px 12px;outline:0;font-size:14px}
+.padd .rnd{width:40px;height:40px;flex:none;background:var(--soft)}
+.pnotes{font-size:13px;color:var(--ink2);background:var(--soft);border-radius:12px;padding:10px 12px;margin-top:10px;line-height:1.4}
+.pedit{display:flex;align-items:center;gap:6px;margin:12px auto 2px;font-weight:700;font-size:13px;color:var(--mut)}.pedit svg{width:15px;height:15px}
+.wrow.hed input[type=date]{font-size:13px;padding:9px 6px}
+.pctb{width:30px;height:30px;border-radius:9px;flex:none;font-weight:800;font-size:13px;color:var(--mut);background:var(--soft)}.pctb.on{background:var(--c);color:#fff}
+.wrow .rm[disabled]{opacity:.25}.wrow .rm svg{width:15px;height:15px}
+@media (max-width:480px){.wrow.hed{flex-wrap:wrap}.wrow.hed input:first-child{flex:1 1 100%}.wrow.hed input[type=date]{flex:1;width:auto}}
 /* ================= RUTINAS ================= */
 .rutwrap{max-width:900px;margin:0 auto}
 .rgraph{padding:14px 14px 10px}
@@ -424,7 +455,8 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
 /* Dock flotante estilo iOS 26 */
 .dock{position:fixed;left:0;right:0;bottom:max(14px,calc(env(safe-area-inset-bottom) - 8px));z-index:30;display:flex;justify-content:space-between;align-items:center;padding:0 21px;pointer-events:none;max-width:560px;margin:0 auto}
 .tabs{pointer-events:auto;display:flex;padding:4px;border-radius:34px;height:68px;gap:0}
-.tabs{--tabW:min(96px,calc((100vw - 42px - 68px - 14px - 8px) / 3))}
+.tabs{--tabW:min(92px,calc((100vw - 42px - 68px - 14px - 8px) / 4))}
+@media (max-width:480px){.dock .tabs button{font-size:10.5px;letter-spacing:-.3px}.dock .tabs button svg{width:25px;height:25px}.dock .tabs button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}}
 .tabs button{position:relative;z-index:1;width:var(--tabW);height:60px;border-radius:30px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--ink2);font-size:12px;font-weight:600;letter-spacing:-.1px;transition:color .2s,transform .2s}
 .tabs button svg{width:27px;height:27px;stroke-width:1.8}
 .tabs button.on{color:var(--ink)}
@@ -695,7 +727,7 @@ html[data-glass=limpio] .glass{background:var(--card);backdrop-filter:none;-webk
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.19.2</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.20.1</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnFilt" aria-label="Mostrar u ocultar filtros" title="Mostrar u ocultar filtros"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
     <button class="rnd glass" id="btnPip" aria-label="Ventana flotante de hoy" title="Ventana flotante de hoy"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></button>
@@ -937,7 +969,7 @@ const FIELDS=['id','titulo','inicio','fin','estado','tipo','notas','categoria','
    ========================================================= */
 let ACTS=[],STAGES=[];
 const S={view:'cal',month:new Date(P(TODAY).getFullYear(),P(TODAY).getMonth(),1),sel:TODAY,filter:'all',q:'',sside:(()=>{try{return localStorage.getItem('tracker-sside')||'tar'}catch(e){return'tar'}})()};
-try{const v=localStorage.getItem('tracker-view');if(v==='cal'||v==='list'||v==='rut')S.view=v;S.wrap=true;S.nmode=localStorage.getItem('tracker-nmode')||'hoy';S.cmode=localStorage.getItem('tracker-cmode')||'mes';S.jump=S.cmode==='full'}catch(e){}
+try{const v=localStorage.getItem('tracker-view');if(v==='cal'||v==='list'||v==='rut'||v==='prop')S.view=v;S.wrap=true;S.nmode=localStorage.getItem('tracker-nmode')||'hoy';S.cmode=localStorage.getItem('tracker-cmode')||'mes';S.jump=S.cmode==='full'}catch(e){}
 S.nmode=S.nmode||'hoy';S.cmode=S.cmode||'mes';
 S.allt=true;
 S.hide=new Set();try{S.hide=new Set(JSON.parse(localStorage.getItem('tracker-hide')||'[]'))}catch(e){}
@@ -1321,10 +1353,10 @@ mq.addEventListener?.('change',applyTheme);
 function renderNav(){
   const tabs=$('tabs');
   if(!tabs.querySelector('[data-v]')){
-    tabs.insertAdjacentHTML('beforeend',`<button data-v="cal">${ic('cal')}<span>Calendario</span></button><button data-v="list">${ic('list')}<span>Lista</span></button><button data-v="rut">${ic('habit')}<span id="rutTab">Rutinas</span></button>`);
+    tabs.insertAdjacentHTML('beforeend',`<button data-v="cal">${ic('cal')}<span>Calendario</span></button><button data-v="list">${ic('list')}<span>Lista</span></button><button data-v="rut">${ic('habit')}<span id="rutTab">Rutinas</span></button><button data-v="prop">${ic('target')}<span>Propósitos</span></button>`);
     tabs.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{if(b.dataset.v==='cal')S.jump=true;if(S.view===b.dataset.v){if(b.dataset.v==='cal')render();scrollTo({top:0,behavior:'smooth'});return}S.view=b.dataset.v;try{localStorage.setItem('tracker-view',S.view)}catch(e){}render();scrollTo({top:0})});
     $('fab').innerHTML=ic('plus');
-    $('fab').onclick=()=>S.view==='rut'?openRoutineForm(null):openForm(null,S.view==='cal'?S.sel:TODAY);
+    $('fab').onclick=()=>S.view==='rut'?openRoutineForm(null):S.view==='prop'?openPropForm(null):openForm(null,S.view==='cal'?S.sel:TODAY);
   }
   const btns=[...tabs.querySelectorAll('[data-v]')];
   btns.forEach(b=>b.classList.toggle('on',b.dataset.v===S.view));
@@ -1357,18 +1389,19 @@ setInterval(()=>fetch(FN+'agenda-sync').catch(()=>{}),5*60e3);
 function render(){agendaPing();
   const nv=$('nIn')?.value||'',nf=document.activeElement?.id==='nIn';
   const rt=typeof T==='function'?T():null;
-  $('title').textContent=S.view==='cal'?'Calendario':S.view==='rut'?(rt?rt.title:'Rutinas'):'Actividades';
+  $('title').textContent=S.view==='cal'?'Calendario':S.view==='rut'?(rt?rt.title:'Rutinas'):S.view==='prop'?'Propósitos':'Actividades';
   if(rt&&$('rutTab'))$('rutTab').textContent=rt.tab;
   renderNav();
   $('ctoolsHost').innerHTML=S.view==='cal'?calTools():'';
   renderSel();
   $('btnSide').style.display=S.view==='cal'?'':'none';
   document.body.classList.toggle('is-cal',S.view==='cal');
-  $('view').innerHTML=S.view==='cal'?calView():S.view==='rut'?(typeof routinesView==='function'?routinesView():''):`<div class="listwrap">${listView()}</div>`;
+  $('view').innerHTML=S.view==='cal'?calView():S.view==='rut'?(typeof routinesView==='function'?routinesView():''):S.view==='prop'?(typeof propositosView==='function'?propositosView():''):`<div class="listwrap">${listView()}</div>`;
   bindView();
   if(S.jump&&S.cmode==='full'){S.jump=false;setTimeout(()=>document.querySelector('.day.tod')?.scrollIntoView({block:'center'}),0)}
   if(S.hlScroll){S.hlScroll=false;setTimeout(()=>document.querySelector('.bar.hl')?.scrollIntoView({block:'center',behavior:'smooth'}),0)}
   if(S.view==='rut'&&typeof bindRoutines==='function')bindRoutines();
+  if(S.view==='prop'&&typeof bindPropositos==='function')bindPropositos();
   const ni=$('nIn');if(ni&&nv){ni.value=nv}if(ni&&nf)ni.focus();
 }
 
@@ -2324,6 +2357,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){
 }
 </script>
 <script src="rutinas.js"></script>
+<script src="propositos.js"></script>
 <script src="elia.js"></script>
 </body>
 </html>
