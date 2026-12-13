@@ -29,8 +29,8 @@ self.addEventListener('notificationclick', e => {
   }));
 });
 
-const CACHE = 'tracker-v70';
-const SHELL = ['./', 'index.html', 'categorias.js', 'rutinas.js', 'elia.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const CACHE = 'tracker-v71';
+const SHELL = ['./', 'index.html', 'categorias.js', 'rutinas.js', 'propositos.js', 'elia.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

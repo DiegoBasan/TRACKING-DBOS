@@ -4,6 +4,7 @@ App web instalable (PWA) para seguir actividades:
 
 - **Calendario mensual** con barras de varios días y panel del día.
 - **Lista** con búsqueda y filtros (En curso, Pendientes, Con avances, Atrasadas, Completadas).
+- **Propósitos**: 4º botón del menú de abajo. Metas a corto y mediano plazo con barra de avance, hitos que se marcan (o con % para cursos), fecha meta y notas.
 - **Actividades con avances**: se ven como un tracker de envío (✓ completado · ◉ actual · ● pendiente) con línea de tiempo en el detalle.
 - **Firebase Firestore** (proyecto `diagram-diapp`, colección `tracking-dbos`) en tiempo real y con caché sin internet.
 - **Notificaciones push** (Firebase Cloud Messaging) enviadas por GitHub Actions cada hora.
@@ -22,6 +23,8 @@ Ya usa la config de `diagram-diapp`. Estructura:
 tracking-dbos/app                      { vapidKey }
 tracking-dbos/app/actividades/{id}     { id, titulo, inicio, fin, responsable, estado, tipo, notas,
                                          etapas: [{ id, titulo, fecha, completada, completadaEn }] }
+tracking-dbos/app/propositos/{id}      { id, titulo, plazo: corto|mediano, meta, descripcion, notas, icono, color, activo,
+                                         hitos: [{ id, titulo, fecha, hecho, hechoEn, pct? }] }
 tracking-dbos/app/dispositivos/{id}    { token, resumen, horaResumen, recordatorios, … }
 tracking-dbos/app/enviados/{key}       registro para no repetir avisos
 ```
