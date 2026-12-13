@@ -14,11 +14,11 @@ const TX = {
   es: { tab: 'Rutinas', title: 'Rutinas', diaria: 'Todos los días', semanal: 'Algunos días', periodica: 'Periódicas', pausa: 'En pausa',
     hoy: 'Hoy', racha: 'Racha', dias: 'días', de: 'de', toca: 'Toca hoy', en: 'en', atras: 'atrasada', ultima: 'última', nunca: 'Sin registro',
     cada: 'Cada', semanas: 'semanas', meses: 'meses', diasU: 'días', mes: 'Cada mes, día', prox: 'Próx.', activar: 'Activar', nada: 'Nada que marcar este día',
-    progreso: 'Constancia', dow: ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'], dowS: ['D', 'L', 'M', 'M', 'J', 'V', 'S'], mes3: MES3, desde: 'desde', hasta: 'hasta', nueva: 'Nueva rutina' },
+    progreso: 'Constancia', porHacer: 'Por hacer', hechas: 'Hechas', otros: 'No tocan este día', listo: '¡Todo listo este día!', semana: 'Esta semana', dow: ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'], dowS: ['D', 'L', 'M', 'M', 'J', 'V', 'S'], mes3: MES3, desde: 'desde', hasta: 'hasta', nueva: 'Nueva rutina' },
   de: { tab: 'Routinen', title: 'Routinen', diaria: 'Täglich', semanal: 'Bestimmte Tage', periodica: 'Regelmäßig', pausa: 'Pausiert',
     hoy: 'Heute', racha: 'Serie', dias: 'Tage', de: 'von', toca: 'Heute fällig', en: 'in', atras: 'überfällig', ultima: 'zuletzt', nunca: 'Noch nie',
     cada: 'Alle', semanas: 'Wochen', meses: 'Monate', diasU: 'Tage', mes: 'Monatlich, Tag', prox: 'Nächst.', activar: 'Aktivieren', nada: 'Heute nichts zu tun',
-    progreso: 'Fortschritt', dow: ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'], dowS: ['S', 'M', 'D', 'M', 'D', 'F', 'S'], mes3: ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'], desde: 'ab', hasta: 'bis', nueva: 'Neue Routine' }
+    progreso: 'Fortschritt', porHacer: 'Offen', hechas: 'Erledigt', otros: 'Heute nicht dran', listo: 'Alles erledigt!', semana: 'Diese Woche', dow: ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'], dowS: ['S', 'M', 'D', 'M', 'D', 'F', 'S'], mes3: ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'], desde: 'ab', hasta: 'bis', nueva: 'Neue Routine' }
 };
 const T = () => TX[DE ? 'de' : 'es'];
 const rName = r => DE ? (r.nombreDe || r.nombre) : r.nombre;
@@ -28,6 +28,7 @@ Object.assign(ICONS, {
   habit: '<path d="M12 3a9 9 0 1 0 9 9"/><path d="M21 4 12 13l-3-3"/>',
   owl: '<path d="M5 4.5 8 7h8l3-2.5V13a7 7 0 0 1-14 0z"/><circle cx="9.3" cy="11" r="2"/><circle cx="14.7" cy="11" r="2"/><path d="M11 15l1 1 1-1"/>',
   pan: '<path d="M3 12h13a0 0 0 0 1 0 0 6 6 0 0 1-6 6H9a6 6 0 0 1-6-6z"/><path d="M16 13h5M8 8c0-1.2 1-1.2 1-2.4M12 8c0-1.2 1-1.2 1-2.4"/>',
+  flame: '<path d="M12 21c-3.9 0-7-2.8-7-6.6 0-3.1 2.1-5 3.6-6.9.3 1.5 1 2.6 2.1 3.1C10.6 7.4 12 4.8 14.6 3c-.3 2.6.6 4.4 2 6 1.3 1.5 2.4 3.1 2.4 5.4 0 3.8-3.1 6.6-7 6.6z"/>',
   nail: '<path d="M8 21V9a4 4 0 0 1 8 0v12"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 0V12h-5z"/>'
 });
 ['habit', 'owl', 'pan', 'nail'].forEach(k => { if (!ICON_GROUPS[8][1].includes(k)) ICON_GROUPS[8][1].push(k) });
@@ -121,25 +122,65 @@ function streak() {
   return n;
 }
 
-/* ---------- Vista ---------- */
+/* ---------- Vista ----------
+   Arriba: resumen del día (anillo, racha, semana con mini anillos). Luego: Por hacer · Hechas · No tocan este día · En pausa.
+   Abajo: gráfica de constancia (se puede plegar). */
+let GOPEN = true; try { const g = localStorage.getItem('tracker-rgraph'); GOPEN = g == null ? isDesk() : g === '1' } catch (e) {}
+const rSlots = r => slotsFor(r, RDAY);
+const rDone = r => rSlots(r).filter((_, i) => isDone(RDAY, r.id + '_' + i)).length;
+/* Para ordenar "Por hacer": primero lo que está en su horario o ya se pasó, luego lo que viene, luego lo que no tiene hora */
+function rUrg(r) {
+  const sl = rSlots(r); let best = 9;
+  sl.forEach((w, i) => { if (isDone(RDAY, r.id + '_' + i)) return; const ns = nowState(w, RDAY); best = Math.min(best, ns === 'late' ? 0 : ns === 'now' ? 1 : ns === 'soon' ? 2 : 3) });
+  return best;
+}
+const firstHM = r => { const w = rSlots(r).find((w, i) => !isDone(RDAY, r.id + '_' + i)) || {}; return hm(w.ini) ?? hm(w.fin) ?? 9999 };
 function routinesView() {
   if (!RUT_READY) return `<div class="card empty">Cargando…</div>`;
   const t = T(), d = P(RDAY), st = dayStats(RDAY);
   const act = RUTS.filter(r => r.activa !== false), paused = RUTS.filter(r => r.activa === false);
-  const grp = k => act.filter(r => k === 'periodica' ? (r.tipo === 'intervalo' || r.tipo === 'mensual') : r.tipo === k);
-  const pct = st.due ? Math.round(st.done / st.due * 100) : 0;
+  const hoy = act.filter(r => rSlots(r).length);
+  const todo = hoy.filter(r => rDone(r) < rSlots(r).length).sort((a, b) => rUrg(a) - rUrg(b) || firstHM(a) - firstHM(b) || (a.orden || 0) - (b.orden || 0));
+  const done = hoy.filter(r => rDone(r) >= rSlots(r).length);
+  const otros = act.filter(r => !rSlots(r).length).map(r => ({ r, k: nextIn(r) })).sort((a, b) => a.k - b.k).map(x => x.r);
+  const pct = st.due ? Math.round(st.done / st.due * 100) : 0, rk = streak();
+  const sect = (n, L, cls = '') => L.length ? `<div class="sect">${n} <small>${L.length}</small></div><div class="card rlist ${cls}">${L.map(rowR).join('')}</div>` : '';
   return `<div class="rutwrap">
-  <div class="card rgraph">${graphHTML()}</div>
-  <div class="rday">
-    <button class="rnd2" data-rd="-1">${ic('left')}</button>
-    <div class="rdt"><b>${RDAY === TODAY ? t.hoy : t.dow[d.getDay()]} ${d.getDate()} ${t.mes3[d.getMonth()]}</b><small>${st.done} ${t.de} ${st.due} · ${pct}%</small></div>
-    <div class="rring" style="--p:${pct}"><span>${pct}</span></div>
-    <button class="rnd2" data-rd="1" ${RDAY >= TODAY ? 'disabled' : ''}>${ic('right')}</button>
-    <button class="debtn ${DE ? 'on' : ''}" data-de title="Modo alemán">DE</button>
+  <div class="card rsum">
+    <div class="rsrow">
+      <div class="pring" style="--p:${pct}"><span>${pct}%</span></div>
+      <div class="t"><b>${RDAY === TODAY ? t.hoy : t.dow[d.getDay()]} · ${d.getDate()} ${t.mes3[d.getMonth()]}</b>
+        <small>${st.done} ${t.de} ${st.due}${rk ? ` · ${ic('flame', 'rfl')} ${t.racha} ${rk} ${rk === 1 ? (DE ? 'Tag' : 'día') : t.dias}` : ''}</small></div>
+      <button class="debtn ${DE ? 'on' : ''}" data-de title="Modo alemán">DE</button>
+    </div>
+    ${weekHTML()}
   </div>
-  ${['diaria', 'semanal', 'periodica'].map(k => { const L = grp(k); return L.length ? `<div class="sect">${t[k]} <small>${L.length}</small></div><div class="card rlist">${L.map(rowR).join('')}</div>` : '' }).join('')}
-  ${paused.length ? `<div class="sect">${t.pausa} <small>${paused.length}</small></div><div class="card rlist">${paused.map(rowR).join('')}</div>` : ''}
+  ${st.due && st.done >= st.due ? `<div class="card rdone">${ic('check')} ${t.listo}</div>` : ''}
+  ${sect(t.porHacer, todo)}
+  ${sect(t.hechas, done, 'isdone')}
+  ${sect(t.otros, otros, 'isoff')}
+  ${sect(t.pausa, paused, 'isoff')}
+  <div class="card rgraph ${GOPEN ? '' : 'closed'}">${graphHTML()}</div>
   </div>`;
+}
+/* Semana (lunes a domingo) con un mini anillo por día; se toca para ver/marcar ese día */
+function weekHTML() {
+  const t = T(), sel = P(RDAY), lun = addD(sel, -((sel.getDay() + 6) % 7));
+  let h = '';
+  for (let i = 0; i < 7; i++) {
+    const dd_ = addD(lun, i), ds = Y(dd_), fut = ds > TODAY, s = fut ? { due: 0, done: 0 } : dayStats(ds);
+    const p = s.due ? Math.round(s.done / s.due * 100) : 0;
+    h += `<button class="rwd ${ds === RDAY ? 'sel' : ''} ${ds === TODAY ? 'tod' : ''} ${p >= 100 ? 'full' : ''}" ${fut ? 'disabled' : `data-gd="${ds}"`}>
+      <small>${t.dowS[dd_.getDay()]}</small><span class="mr" style="--p:${p}"><b>${dd_.getDate()}</b></span></button>`;
+  }
+  const nextWk = Y(addD(lun, 7));
+  return `<div class="rweek"><button class="rnd2" data-rw="-7" aria-label="Semana anterior">${ic('left')}</button>${h}
+    <button class="rnd2" data-rw="7" aria-label="Semana siguiente" ${nextWk > TODAY ? 'disabled' : ''}>${ic('right')}</button></div>`;
+}
+/* Días que faltan para que vuelva a tocar (para ordenar "No tocan este día") */
+function nextIn(r) {
+  if (r.tipo === 'intervalo') return Math.max(1, dd(RDAY, nextDue(r, RDAY)));
+  let n = addD(P(RDAY), 1), k = 1; while (k < 400 && !slotsFor(r, Y(n)).length) { n = addD(n, 1); k++ } return k;
 }
 function subTxt(r) {
   const t = T(), d = P(RDAY);
@@ -176,9 +217,10 @@ function rowR(r) {
     const on = isDone(RDAY, r.id + '_' + i), ns = nowState(w, RDAY), lab = shortWin(w);
     return `<button class="ck2 ${on ? 'on' : ''} ${ns}" data-ck="${esc(r.id)}" data-i="${i}" style="--c:${r.color};--w:${r.grosor || 2}">${checkSVG(r)}${lab ? `<small>${esc(lab)}</small>` : ''}</button>`;
   }).join('')}</div>`;
+  const nd = slots.filter((_, i) => isDone(RDAY, r.id + '_' + i)).length;
   return `<div class="rrow ${paused || notToday ? 'dim' : ''} ${allDone ? 'alldone' : ''}" style="--c:${r.color}">
     <button class="rinfo" data-redit="${esc(r.id)}"><div class="ico rico">${ic(r.icono || 'habit')}</div>
-    <div class="t"><b>${esc(rName(r))}</b><small>${esc(subTxt(r))}</small></div></button>${right}</div>`;
+    <div class="t"><b>${esc(rName(r))}${slots.length > 1 ? ` <em class="rcnt">${nd}/${slots.length}</em>` : ''}</b><small>${esc(subTxt(r))}</small></div></button>${right}</div>`;
 }
 
 /* Gráfica tipo contribuciones de GitHub */
@@ -201,10 +243,10 @@ function graphHTML() {
     cols += `<div class="gcol">${col}</div>`;
   }
   const s = streak();
-  return `<div class="gh"><b>${t.progreso}</b><small>${t.racha}: ${s} ${t.dias}</small></div>
-    <div class="gwrap"><div class="gdow">${t.dowS.map((x, i) => `<span>${i % 2 ? x : ''}</span>`).join('')}</div>
+  return `<button class="gh" data-gtog><b>${t.progreso}</b><small>${t.racha}: ${s} ${t.dias} ${ic(GOPEN ? 'down' : 'right')}</small></button>
+    ${GOPEN ? '' : '<!--'}<div class="gwrap"><div class="gdow">${t.dowS.map((x, i) => `<span>${i % 2 ? x : ''}</span>`).join('')}</div>
     <div class="gmain"><div class="gmon" style="grid-template-columns:repeat(${W},1fr)">${months}</div><div class="ggrid" style="grid-template-columns:repeat(${W},1fr)">${cols}</div></div></div>
-    <div class="gleg"><span>−</span>${[0, 1, 2, 3, 4].map(l => `<i class="g l${l}"></i>`).join('')}<span>+</span></div>`;
+    <div class="gleg"><span>−</span>${[0, 1, 2, 3, 4].map(l => `<i class="g l${l}"></i>`).join('')}<span>+</span></div>${GOPEN ? '' : '-->'}`;
 }
 
 /* ---------- Eventos ---------- */
@@ -219,6 +261,8 @@ function bindRoutines() {
   });
   v.querySelectorAll('[data-rd]').forEach(b => b.onclick = () => { const n = Y(addD(P(RDAY), +b.dataset.rd)); if (n <= TODAY) { RDAY = n; render() } });
   v.querySelectorAll('[data-gd]').forEach(b => b.onclick = () => { RDAY = b.dataset.gd; render() });
+  v.querySelectorAll('[data-rw]').forEach(b => b.onclick = () => { let n = Y(addD(P(RDAY), +b.dataset.rw)); if (n > TODAY) n = TODAY; RDAY = n; render() });
+  const gt = v.querySelector('[data-gtog]'); if (gt) gt.onclick = () => { GOPEN = !GOPEN; try { localStorage.setItem('tracker-rgraph', GOPEN ? '1' : '0') } catch (e) {} render() };
   const de = v.querySelector('[data-de]'); if (de) de.onclick = () => { DE = !DE; try { localStorage.setItem('tracker-de', DE ? '1' : '0') } catch (e) {} ROOT.set({ rutinasDE: DE, rutinasDEAt: TS() }, { merge: true }).catch(() => {}); render() };
   v.querySelectorAll('[data-redit]').forEach(b => b.onclick = () => openRoutineForm(b.dataset.redit));
   v.querySelectorAll('[data-ract]').forEach(b => b.onclick = () => RUT_COL.doc(b.dataset.ract).set({ activa: true, actualizado: TS() }, { merge: true }));

@@ -346,12 +346,31 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
 .g.sel{outline:2px solid var(--ink);outline-offset:1.5px;transform:scale(1.1)}
 .gleg{display:flex;align-items:center;justify-content:flex-end;gap:3px;margin-top:8px;font-size:10px;color:var(--mut)}
 .gleg .g{width:10px;cursor:default}
-.rday{display:flex;align-items:center;gap:8px;margin:2px 2px 4px}
 .rnd2{width:36px;height:36px;border-radius:50%;background:var(--card);display:grid;place-items:center;flex:none}
 .rnd2 svg{width:17px;height:17px}.rnd2[disabled]{opacity:.3}
-.rdt{flex:1;min-width:0}.rdt b{display:block;font-size:17px;font-weight:800;text-transform:capitalize}.rdt small{color:var(--mut);font-size:12px}
-.rring{--p:0;width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(var(--ink) calc(var(--p)*1%),var(--soft2) 0)}
-.rring span{width:30px;height:30px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-size:10.5px;font-weight:800}
+/* Rutinas: resumen del día y semana */
+.rsum{padding:14px 14px 10px}
+.rsrow{display:flex;align-items:center;gap:14px}
+.rsrow .t{flex:1;min-width:0}.rsrow .t b{display:block;font-size:17px;font-weight:800;text-transform:capitalize}
+.rsrow .t small{display:flex;align-items:center;gap:3px;color:var(--mut);font-size:12px;font-weight:600;flex-wrap:wrap}
+.rsrow .rfl{width:14px;height:14px;color:#f97316;fill:color-mix(in srgb,#f97316 30%,transparent)}
+.rsum .debtn{background:var(--soft)}
+.rweek{display:flex;align-items:center;gap:2px;margin-top:12px}
+.rweek .rnd2{width:28px;height:28px;background:transparent}
+.rwd{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0 5px;border-radius:14px}
+.rwd small{font-size:10px;font-weight:800;color:var(--mut)}
+.rwd .mr{--p:0;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#22c55e calc(var(--p)*1%),var(--soft2) 0)}
+.rwd .mr b{width:25px;height:25px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:11.5px;font-weight:800}
+.rwd.tod small{color:var(--ink)}
+.rwd.sel{background:var(--soft)}.rwd.sel .mr b{background:var(--ink);color:var(--inv)}
+.rwd.full .mr{box-shadow:0 0 8px color-mix(in srgb,#22c55e 55%,transparent)}
+.rwd[disabled]{opacity:.35}
+.rdone{display:flex;align-items:center;gap:8px;padding:12px 14px;font-weight:800;color:#16a34a;background:color-mix(in srgb,#22c55e 14%,var(--card))!important}
+.rdone svg{width:20px;height:20px}
+.rcnt{font-style:normal;font-size:11px;font-weight:800;color:var(--mut);margin-left:4px}
+.rlist.isdone .rrow{opacity:.75}.rlist.isdone .rinfo b{text-decoration:line-through;text-decoration-color:var(--mut2)}
+.rgraph.closed{padding-bottom:4px}.rgraph .gh{width:100%;text-align:left;align-items:center}
+.rgraph .gh small{display:flex;align-items:center;gap:4px}.rgraph .gh small svg{width:14px;height:14px}
 .debtn{height:36px;padding:0 11px;border-radius:18px;background:var(--card);font-weight:800;font-size:12px;letter-spacing:.5px;flex:none;color:var(--mut)}
 .debtn.on{background:var(--ink);color:var(--inv)}
 .rlist{padding:2px 10px}
@@ -751,7 +770,7 @@ html[data-glass=limpio] .glass{background:var(--card);backdrop-filter:none;-webk
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.21.0</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.22.0</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnFilt" aria-label="Mostrar u ocultar filtros" title="Mostrar u ocultar filtros"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
     <button class="rnd glass" id="btnPip" aria-label="Ventana flotante de hoy" title="Ventana flotante de hoy"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></button>
