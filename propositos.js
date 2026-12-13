@@ -78,7 +78,7 @@ function propositosView() {
   const hT = act.reduce((s, p) => s + (p.hitos || []).length, 0), hD = act.reduce((s, p) => s + (p.hitos || []).filter(h => h.hecho).length, 0);
   const archived = PROPS.filter(p => p.activo === false);
   return `<div class="propwrap">
-  <div class="card psum"><div class="rring big" style="--p:${all}"><span>${all}%</span></div>
+  <div class="card psum"><div class="pring" style="--p:${all}"><span>${all}%</span></div>
     <div class="t"><b>Avance general</b><small>${act.length} propósito${act.length === 1 ? '' : 's'} · ${hD} de ${hT} hitos</small></div></div>
   ${PLAZOS.map(([k, n, sub]) => { const L = act.filter(p => (p.plazo || 'corto') === k); return `<div class="sect">${n} <small>${sub}</small></div>
     ${L.length ? L.map(cardP).join('') : `<div class="card empty" style="padding:14px">Sin propósitos aquí. Toca + para agregar.</div>`}` }).join('')}
