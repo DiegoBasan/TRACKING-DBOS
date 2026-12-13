@@ -111,6 +111,11 @@ header h1{flex:1;margin:0 0 0 6px;font-size:22px;font-weight:800;letter-spacing:
 }
 #ctoolsHost .tbtn{display:none}
 @media (max-width:899px){#btnSide{display:none!important}}
+/* Celular: calendario sin cortar palabras con guion ("Revi-sar") y con menos relleno a los lados de cada semana */
+@media (max-width:899px){
+  .cal.wrap .bar{-webkit-hyphens:none;hyphens:none;word-break:normal;overflow-wrap:break-word}
+  .week{padding:0 1px 2px}
+}
 @media (max-width:899px){#ctoolsHost .tbtn{display:grid}}
 .olegend .colm{margin-left:auto}
 /* Herramientas del calendario dentro de la barra superior */
@@ -999,8 +1004,11 @@ deskMQ.addEventListener?.('change',()=>render());
 /* =========================================================
    AJUSTE DE TAMAÑOS (temporal) — se guarda en este dispositivo
    ========================================================= */
-const LAYOUT_DEF={barFS:14.5,laneH:13,dayH:50,numFS:14,sideP:19,cardP:0,colGap:3,maxl:10,solid:false};
+/* Celular (v2): calendario a todo lo ancho (margen 2 px, 1 px entre días) y letra 12.5 px para que los títulos no se partan */
+const LAYOUT_DEF={barFS:12.5,laneH:13,dayH:50,numFS:14,sideP:2,cardP:0,colGap:1,maxl:10,solid:false,v:2};
 let LAYOUT={...LAYOUT_DEF};try{Object.assign(LAYOUT,JSON.parse(localStorage.getItem('tracker-layout')||'{}'))}catch(e){}
+/* Una sola vez: quien ya tenía tamaños guardados recibe los nuevos de margen, separación y letra (lo demás se queda igual) */
+if((LAYOUT.v||1)<2){Object.assign(LAYOUT,{barFS:12.5,sideP:2,colGap:1,v:2});try{localStorage.setItem('tracker-layout',JSON.stringify(LAYOUT))}catch(e){}}
 const LAY_SL=[['barFS','Texto tareas',8,15,.5,'px'],['laneH','Alto de barra',13,28,1,'px'],['dayH','Alto de celda',50,200,2,'px'],['numFS','Número del día',9,18,.5,'px'],
   ['sideP','Margen lateral',0,20,1,'px'],['cardP','Relleno tarjeta',0,20,1,'px'],['colGap','Separación días',0,8,.5,'px'],['maxl','Tareas por día',2,10,1,'']];
 function applyLayout(){
