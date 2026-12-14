@@ -195,7 +195,7 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
 /* Texto de las tareas: un solo tamaño y peso en todas las vistas */
 .cal .bar,.cal .bar .tx{font-size:var(--barFS,14.5px)!important;font-weight:700!important;line-height:1.2}
 .mdot{display:flex;align-items:center;justify-content:space-between;height:8px;margin:3px 6px 0;position:relative;color:var(--c,var(--ink))}
-.mdot:before{content:'';position:absolute;left:4px;right:4px;top:50%;height:2px;margin-top:-1px;background:currentColor;opacity:.35;border-radius:2px}
+.mdot:before{content:'';position:absolute;left:4px;right:4px;top:50%;height:3px;margin-top:-1.5px;border-radius:2px;background:linear-gradient(to right,currentColor var(--p,0%),rgba(127,127,127,.35) var(--p,0%))}
 .mdot i{width:7px;height:7px;border-radius:50%;background:var(--soft,#444);border:2px solid currentColor;box-sizing:border-box;position:relative;z-index:1}
 .mdot i.on{background:currentColor}
 .pm{margin:12px 0 4px}.pm>b{font-size:14px}
@@ -229,7 +229,6 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
 .row .t small .hr{color:var(--c);font-weight:800}
 .row.isdone .t b{color:var(--mut);text-decoration:line-through}
 .mini{height:4px;border-radius:4px;background:var(--soft2);margin-top:6px;overflow:hidden}
-.mini.mbar{margin:3px 6px 0;height:3px}
 .mini i{display:block;height:100%;background:var(--c);border-radius:4px}
 .pill{font-size:11px;font-weight:700;padding:5px 10px;border-radius:20px;background:var(--soft);color:var(--mut);white-space:nowrap}
 .pill.prog{background:var(--ink);color:var(--inv)}
@@ -770,7 +769,7 @@ html[data-glass=limpio] .glass{background:var(--card);backdrop-filter:none;-webk
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.22.1</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.22.2</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnFilt" aria-label="Mostrar u ocultar filtros" title="Mostrar u ocultar filtros"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
     <button class="rnd glass" id="btnPip" aria-label="Ventana flotante de hoy" title="Ventana flotante de hoy"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></button>
@@ -1036,7 +1035,7 @@ function prog(a){const st=stOf(a.id);const d=st.filter(s=>s.completada).length;r
 /* Mini barra de avances con puntos (calendario y ventana flotante) */
 function mdots(a){const{st,n}=prog(a);if(!n)return'';const last=st.reduce((m,s,i)=>s.completada?i:m,-1);
   const p=prog(a);
-  return`<div class="mdot">${st.map((s,i)=>`<i class="${s.completada?'on':''}" style="${i<=last?'':''}"></i>`).join('')}</div><div class="mini mbar" style="--c:${colorOf(a)}"><i style="width:${p.pct}%"></i></div>`}
+  return`<div class="mdot" style="--p:${p.pct}%">${st.map((s,i)=>`<i class="${s.completada?'on':''}" style="${i<=last?'':''}"></i>`).join('')}</div>`}
 /* Barra lateral: Tareas (día + notas) o Post-its */
 function sideHTML(){const hasC=typeof cumplesCard==='function',sw=S.sside==='pos'?'pos':S.sside==='cum'&&hasC?'cum':'tar';
   return`<div class="mseg sidesw"><button data-sside="tar" class="${sw==='tar'?'on':''}">Tareas</button><button data-sside="pos" class="${sw==='pos'?'on':''}">Post-its</button>${hasC?`<button data-sside="cum" class="${sw==='cum'?'on':''}">Cumples</button>`:''}</div>`+(sw==='tar'?dayPanel()+notesCard():sw==='cum'?cumplesCard():postitsCard())}
