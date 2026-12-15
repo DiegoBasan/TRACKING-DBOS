@@ -774,7 +774,7 @@ html[data-glass=limpio] .glass{background:var(--card);backdrop-filter:none;-webk
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.23.0</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.23.1</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnFilt" aria-label="Mostrar u ocultar filtros" title="Mostrar u ocultar filtros"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
     <button class="rnd glass" id="btnPip" aria-label="Ventana flotante de hoy" title="Ventana flotante de hoy"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></button>
@@ -1042,8 +1042,8 @@ function mdots(a){const{st,n}=prog(a);if(!n)return'';const last=st.reduce((m,s,i
   const p=prog(a);
   return`<div class="mdot" style="--p:${p.pct}%">${st.map((s,i)=>`<i class="${s.completada?'on':''}" style="${i<=last?'':''}"></i>`).join('')}</div>`}
 /* Barra lateral: Tareas (día + notas) o Post-its */
-function sideHTML(){const hasC=typeof cumplesCard==='function',sw=S.sside==='pos'?'pos':S.sside==='cum'&&hasC?'cum':'tar';
-  return`<div class="mseg sidesw"><button data-sside="tar" class="${sw==='tar'?'on':''}">Tareas</button><button data-sside="pos" class="${sw==='pos'?'on':''}">Post-its</button>${hasC?`<button data-sside="cum" class="${sw==='cum'?'on':''}">Cumples</button>`:''}</div>`+(sw==='tar'?dayPanel()+notesCard():sw==='cum'?cumplesCard():postitsCard())}
+function sideHTML(){const hasC=typeof cumplesCard==='function',sw=S.sside==='pos'?'pos':S.sside==='vac'?'vac':S.sside==='cum'&&hasC?'cum':'tar';
+  return`<div class="mseg sidesw"><button data-sside="tar" class="${sw==='tar'?'on':''}">Tareas</button><button data-sside="pos" class="${sw==='pos'?'on':''}">Post-its</button>${hasC?`<button data-sside="cum" class="${sw==='cum'?'on':''}">Cumples</button>`:''}<button data-sside="vac" class="${sw==='vac'?'on':''}">Vacaciones</button></div>`+(sw==='tar'?dayPanel()+notesCard():sw==='cum'?cumplesCard():sw==='vac'?`<div class="card"><h2>Vacaciones</h2><div style="overflow:auto;border-radius:8px;background:#fff"><img src="vacaciones.png" alt="Tabla de vacaciones" style="display:block;width:1656px;max-width:none;height:auto"></div><p class="sub">Desliza para ver todas las fechas</p></div>`:postitsCard())}
 function status(a){
   if(isTrk(a)){const{d,n}=prog(a);if(n){if(d===n)return'Completada';if(d>0)return'En curso';}}
   return a.estado;
