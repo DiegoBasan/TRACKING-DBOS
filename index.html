@@ -227,6 +227,11 @@ html.solid .cp{background:var(--c);color:#fff;box-shadow:none}
 .row .t b{display:block;font-size:14.5px;font-weight:700;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .t small{color:var(--mut);font-size:11.5px}
 .row .t small .hr{color:var(--c);font-weight:800}
+.wki small.hr{opacity:1;color:var(--c);font-weight:800;font-variant-numeric:tabular-nums}
+.bar .bh{font-weight:800;opacity:.8;margin-right:4px;font-variant-numeric:tabular-nums}
+.dhr{display:flex;align-items:center;gap:6px;flex:none}.dhr span{color:var(--mut);font-size:12px}
+.dhr input{font:inherit;font-size:13px;padding:6px 7px;border-radius:9px;border:1px solid var(--line);background:var(--card2,transparent);color:inherit;width:96px}
+.dhr input:disabled{opacity:.45}
 .row.isdone .t b{color:var(--mut);text-decoration:line-through}
 .mini{height:4px;border-radius:4px;background:var(--soft2);margin-top:6px;overflow:hidden}
 .mini i{display:block;height:100%;background:var(--c);border-radius:4px}
@@ -769,7 +774,7 @@ html[data-glass=limpio] .glass{background:var(--card);backdrop-filter:none;-webk
   <header>
     <h1 id="title">Calendario</h1>
     <div id="ctoolsHost"></div>
-    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.22.2</span>
+    <div class="sync" id="sync"><i></i><span id="syncTx"></span></div><span class="appv" id="appV">v3.23.0</span>
     <button class="rnd glass" id="btnSide" aria-label="Mostrar u ocultar panel" title="Mostrar u ocultar panel" style="display:none"></button>
     <button class="rnd glass" id="btnFilt" aria-label="Mostrar u ocultar filtros" title="Mostrar u ocultar filtros"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
     <button class="rnd glass" id="btnPip" aria-label="Ventana flotante de hoy" title="Ventana flotante de hoy"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></button>
@@ -1057,6 +1062,10 @@ const code=a=>(a.fuente==='notion'?'NOTION-':a.fuente==='elia'?'ELIA-':'ACT-')+S
 const ordKey=a=>a.orden===''||a.orden==null?1e6:Number(a.orden);
 /* Orden manual (arrastrar en el panel del día) → luego por fecha */
 const byOrder=(a,b)=>(status(a)==='Completada')-(status(b)==='Completada')||ordKey(a)-ordKey(b)||a.inicio.localeCompare(b.inicio)||dd(b.inicio,b.fin)-dd(a.inicio,a.fin)||a.titulo.localeCompare(b.titulo);
+/* Hora: las que tienen hora van primero (de la más temprana a la más tarde); las de todo el día después, en su orden de siempre */
+const byHora=(a,b)=>(a.hora?0:1)-(b.hora?0:1)||(a.hora||'').localeCompare(b.hora||'');
+const byDia=(a,b)=>(status(a)==='Completada')-(status(b)==='Completada')||byHora(a,b)||byOrder(a,b);
+const hrTag=a=>a.hora?`<small class="hr">${hhmm(a.hora)}</small>`:'';
 /* Calendario mensual: las completadas se quedan en su lugar (tachadas), sin bajar al fondo de la celda */
 const byOrderCal=(a,b)=>ordKey(a)-ordKey(b)||a.inicio.localeCompare(b.inicio)||dd(b.inicio,b.fin)-dd(a.inicio,a.fin)||a.titulo.localeCompare(b.titulo);
 function autoEstado(st){const d=st.filter(s=>s.completada).length;return st.length&&d===st.length?'Completada':d>0?'En curso':'Pendiente'}
@@ -1600,7 +1609,7 @@ function calView(){
        luego las de un día, cada una sube al primer espacio libre de su columna */
     const cOf=a=>[Math.max(0,dd(wsS,a.inicio)),Math.min(6,dd(wsS,a.fin))],multi=a=>{const[c0,c1]=cOf(a);return c1>c0};
     const ev=ACTS.filter(a=>a.inicio&&a.inicio<=weS&&a.fin>=wsS)
-      .sort((x,y)=>{const mx=multi(x),my=multi(y);if(mx!==my)return my-mx;if(mx){const[a0,a1]=cOf(x),[b0,b1]=cOf(y);if(a0!==b0)return a0-b0;if(a1-a0!==b1-b0)return(b1-b0)-(a1-a0)}return byOrderCal(x,y)});
+      .sort((x,y)=>{const mx=multi(x),my=multi(y);if(mx!==my)return my-mx;if(mx){const[a0,a1]=cOf(x),[b0,b1]=cOf(y);if(a0!==b0)return a0-b0;if(a1-a0!==b1-b0)return(b1-b0)-(a1-a0)}return byHora(x,y)||byOrderCal(x,y)});
     const lanes=[],segs=[],gaps=[],MAXL=999,hidden=Array(7).fill(0);
     ev.forEach(a=>{
       const[c0,c1]=cOf(a);
@@ -1621,7 +1630,7 @@ function calView(){
     }
     segs.forEach(({a,c0,c1,l,cl,cr})=>{
       const span=c1-c0+1;
-      h+=`<div class="bar ${barCls(a)} ${cl?'cl':''} ${cr?'cr':''} ${S.hl===a.id?'hl':''} ${SEL.has(a.id)?'sel':''}" style="--c:${colorOf(a)};grid-column:${c0+1}/${c1+2};grid-row:${l+2}" data-lp="${esc(a.id)}">${S.wrap?'':span>=2?ic(iconOf(a),'wm'):''}<span class="tx">${S.wrap?ic(isPin(a)?'pin':iconOf(a),'ii'):''}${esc(a.titulo)}</span>${span>=2?mdots(a):''}</div>`;
+      h+=`<div class="bar ${barCls(a)} ${cl?'cl':''} ${cr?'cr':''} ${S.hl===a.id?'hl':''} ${SEL.has(a.id)?'sel':''}" style="--c:${colorOf(a)};grid-column:${c0+1}/${c1+2};grid-row:${l+2}" data-lp="${esc(a.id)}">${S.wrap?'':span>=2?ic(iconOf(a),'wm'):''}<span class="tx">${S.wrap?ic(isPin(a)?'pin':iconOf(a),'ii'):''}${a.hora?`<b class="bh">${hhmm(a.hora)}</b>`:''}${esc(a.titulo)}</span>${span>=2?mdots(a):''}</div>`;
     });
     gaps.forEach(({a,c0,c1,l})=>{h+=`<div class="gapln" style="--c:${colorOf(a)};grid-column:${c0+1}/${c1+2};grid-row:${l+2}"></div>`});
     hidden.forEach((n,c)=>{if(n)h+=`<div class="more" data-allt style="grid-column:${c+1};grid-row:${used+2}">+${n}</div>`});
@@ -1658,11 +1667,11 @@ function focoView(){
   let cols='';
   for(let i=-1;i<=1;i++){
     const d=addD(sel,i),ds=Y(d);
-    const L=ACTS.filter(a=>a.inicio<=ds&&a.fin>=ds).sort(byOrder);
+    const L=ACTS.filter(a=>a.inicio<=ds&&a.fin>=ds).sort(byDia);
     cols+=`<div class="fcol ${ds===TODAY?'tod':''} ${i===0?'mid':''}">
       <button class="fhead" data-day="${ds}"><small>${REL[ds]||DIAS[d.getDay()]}</small><b>${d.getDate()} ${MES3[d.getMonth()]}</b></button>
       <div class="fitems">${(typeof cumpleItems==='function'?cumpleItems(ds):'')+L.map(a=>{const s=status(a),p=prog(a);
-        return`<div class="wki fi ${stCls(s)}" style="--c:${colorOf(a)}" data-lp="${esc(a.id)}">${ic(iconOf(a))}<span class="tx">${esc(a.titulo)}</span>${isTrk(a)&&p.n?`<small>${p.d}/${p.n}</small>`:''}${a.fuente==='notion'?'<span class="nbadge sm">N</span>':a.fuente==='elia'?'<span class="nbadge sm eb">E</span>':''}</div>`}).join('')||'<span class="wkempty">—</span>'}</div></div>`;
+        return`<div class="wki fi ${stCls(s)}" style="--c:${colorOf(a)}" data-lp="${esc(a.id)}">${ic(iconOf(a))}${hrTag(a)}<span class="tx">${esc(a.titulo)}</span>${isTrk(a)&&p.n?`<small>${p.d}/${p.n}</small>`:''}${a.fuente==='notion'?'<span class="nbadge sm">N</span>':a.fuente==='elia'?'<span class="nbadge sm eb">E</span>':''}</div>`}).join('')||'<span class="wkempty">—</span>'}</div></div>`;
   }
   return`<div class="calwrap"><div class="card">
     <div class="mhead"><b>${DIAS[sel.getDay()]} ${sel.getDate()} ${MES[sel.getMonth()]}</b>
@@ -1677,11 +1686,11 @@ function weekView(){
   let rows='';
   for(let i=0;i<7;i++){
     const d=addD(ws,i),ds=Y(d);
-    const L=ACTS.filter(a=>a.inicio<=ds&&a.fin>=ds).sort(byOrder);
+    const L=ACTS.filter(a=>a.inicio<=ds&&a.fin>=ds).sort(byDia);
     rows+=`<div class="wkd ${ds===TODAY?'tod':''} ${ds===S.sel?'sel':''}">
       <button class="wkdate" data-day="${ds}"><small>${DIAS[d.getDay()].slice(0,3)}</small><b>${d.getDate()}</b></button>
       <div class="wkitems">${(typeof cumpleItems==='function'?cumpleItems(ds):'')+L.map(a=>{const s=status(a),p=prog(a),multi=a.inicio!==a.fin;
-        return`<div class="wki ${stCls(s)}" style="--c:${colorOf(a)}" data-lp="${esc(a.id)}">${ic(iconOf(a))}<span class="tx">${esc(a.titulo)}</span>${isTrk(a)&&p.n?`<small>${p.d}/${p.n}</small>`:''}${multi&&a.fin>ds?`<small>→ ${sh(a.fin)}</small>`:''}${a.fuente==='notion'?'<span class="nbadge sm">N</span>':a.fuente==='elia'?'<span class="nbadge sm eb">E</span>':''}</div>`}).join('')||'<span class="wkempty">—</span>'}</div></div>`;
+        return`<div class="wki ${stCls(s)}" style="--c:${colorOf(a)}" data-lp="${esc(a.id)}">${ic(iconOf(a))}${hrTag(a)}<span class="tx">${esc(a.titulo)}</span>${isTrk(a)&&p.n?`<small>${p.d}/${p.n}</small>`:''}${multi&&a.fin>ds?`<small>→ ${sh(a.fin)}</small>`:''}${a.fuente==='notion'?'<span class="nbadge sm">N</span>':a.fuente==='elia'?'<span class="nbadge sm eb">E</span>':''}</div>`}).join('')||'<span class="wkempty">—</span>'}</div></div>`;
   }
   return`<div class="calwrap"><div class="card">
     <div class="mhead"><b>${title} ${we.getFullYear()}</b>
@@ -1692,8 +1701,6 @@ function weekView(){
 }
 function dayPanel(){
   const d=P(S.sel);
-  /* Itinerario: primero las que tienen hora (de la más temprana a la más tarde), luego las de todo el día en su orden de siempre */
-  const byDia=(a,b)=>(status(a)==='Completada')-(status(b)==='Completada')||(a.hora?0:1)-(b.hora?0:1)||(a.hora||'').localeCompare(b.hora||'')||byOrder(a,b);
   const list=ACTS.filter(a=>a.inicio<=S.sel&&a.fin>=S.sel).sort(byDia);
   const act=list.filter(a=>status(a)!=='Completada').length;
   return`<div class="card dp"><h2>${DIAS[d.getDay()]} ${d.getDate()} de ${MES[d.getMonth()]}</h2>
@@ -1729,7 +1736,7 @@ function listView(){
   /* Orden cronológico por día y, dentro de cada día, por prioridad: alarma > pin > en curso > pendiente > resto */
   const rank=a=>a.alarma==='1'?0:isPin(a)?1:status(a)==='En curso'?2:status(a)==='Pendiente'?3:4;
   if(f==='late')L.sort((a,b)=>a.fin.localeCompare(b.fin)||rank(a)-rank(b)||a.titulo.localeCompare(b.titulo));
-  else L.sort((a,b)=>a.inicio.localeCompare(b.inicio)||rank(a)-rank(b)||a.titulo.localeCompare(b.titulo));
+  else L.sort((a,b)=>a.inicio.localeCompare(b.inicio)||byHora(a,b)||rank(a)-rank(b)||a.titulo.localeCompare(b.titulo));
   const open=L.filter(a=>status(a)!=='Completada'),closed=L.filter(a=>status(a)==='Completada');
   const trk=open.filter(isTrk),simple=open.filter(a=>!isTrk(a));
   const used=[...new Set(ACTS.map(catOf))];
@@ -1747,7 +1754,7 @@ function trackCard(a){
   const p=prog(a),s=status(a),nx=p.st.findIndex(x=>!x.completada);
   return`<div class="tc" style="--c:${colorOf(a)}">
     <div class="tch" data-lp="${esc(a.id)}"><div class="ico ${stCls(s)}">${ic(iconOf(a))}</div>
-      <div class="t"><b>${esc(a.titulo)}</b><small>${p.d}/${p.n} avances · entrega ${sh(a.fin)}</small></div>${pill(a)}</div>
+      <div class="t"><b>${esc(a.titulo)}</b><small>${horaTxt(a)?`<span class="hr">${horaTxt(a)}</span> · `:''}${p.d}/${p.n} avances · entrega ${sh(a.fin)}</small></div>${pill(a)}</div>
     <div class="tcs">${stepper(a,true)}</div>
   </div>`;
 }
@@ -1853,6 +1860,16 @@ function dayAt(x,y){return document.elementsFromPoint(x,y).find(el=>el.classList
 function moverActividad(a,nuevoInicio){
   const shift=dd(a.inicio,nuevoInicio);
   cambiarFechas(a,nuevoInicio,Y(addD(P(a.fin),shift)));
+}
+/* Cambia la hora (mismo campo hora/horaFin que usa Entrada). En Notion también se manda al Task Tracker */
+function cambiarHora(a,hora,horaFin){
+  hora=hora||'';horaFin=hora?(horaFin||''):'';if(horaFin&&horaFin<=hora)horaFin='';
+  if((a.hora||'')===hora&&(a.horaFin||'')===horaFin)return;
+  saveAct({...a,hora,horaFin},stOf(a.id),a.id,true);
+  toast(hora?'Hora: '+hhmm(hora)+(horaFin?'–'+hhmm(horaFin):''):'Sin hora');
+  if(srcOf(a)==='notion'&&a.notionId)
+    fetch(FN+'notion-fecha',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({notionId:a.notionId,inicio:a.inicio,fin:a.fin,hora,horaFin})})
+      .then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.error)}).catch(e=>toast('Notion no se actualizó: '+e.message));
 }
 /* Cambia inicio/fin: Notion (vía Worker, con vista optimista) o tareas propias (Firestore) */
 function cambiarFechas(a,inicio,fin,quiet){
@@ -1979,11 +1996,11 @@ function openDetail(id){
     ${big}
     <div class="tg"><div>Pin<small>Cambia el icono de la tarea por un pin</small></div><label class="sw"><input type="checkbox" id="dPin" ${isPin(a)?'checked':''}><i></i></label></div>
     ${srcOf(a)==='mine'?`<div class="tg"><div>Alarma<small>La tarea se pone en rojo</small></div><label class="sw"><input type="checkbox" id="dAl" ${a.alarma==='1'?'checked':''}><i></i></label></div>`:''}
+    <div class="tg"><div>Hora<small>${a.hora?'Se ordena por hora en el día':'Ponle hora y se acomoda sola en el día'}</small></div><div class="dhr"><input type="time" id="dH1" value="${esc(a.hora||'')}" aria-label="Empieza"><span>a</span><input type="time" id="dH2" value="${esc(a.horaFin||'')}" aria-label="Termina" ${a.hora?'':'disabled'}>${a.hora?`<button class="mtxt" data-hx>Quitar</button>`:''}</div></div>
     <div class="tg"><div>Pausas<small>${pausasOf(a).length?pausasOf(a).map(p=>p.s===p.e?sh(p.s):sh(p.s)+' – '+sh(p.e)).join(', '):'Sin pausas (días sin avance)'}</small></div><button class="mtxt" data-pausa>Editar</button></div>
     <div class="dcard"><div class="h">${ic('info')} Detalles de la actividad</div><div class="in">
       <div class="kv"><span>Categoría</span><b><i class="dt"></i>${cat.n}</b></div>
       <div class="kv"><span>Fechas</span><b>${a.inicio===a.fin?shY(a.inicio):sh(a.inicio)+' – '+shY(a.fin)}</b></div>
-      ${a.hora?`<div class="kv"><span>Hora</span><b>${horaTxt(a)}</b></div>`:''}
       <div class="kv"><span>Duración</span><b>${days} día${days===1?'':'s'}</b></div>
       <div class="kv"><span>Tipo</span><b>${t?'Con avances':'Simple'}</b></div>
       ${t?`<div class="kv"><span>Progreso</span><b>${p.d} de ${p.n} · ${p.pct}%</b></div>`:''}
@@ -2009,6 +2026,10 @@ function openDetail(id){
   sh_.querySelectorAll('[data-stage]').forEach(e=>e.onclick=()=>{const i=+e.dataset.stage;setStage(i,!p.st[i].completada)});
   const tg=sh_.querySelector('[data-toggle]');if(tg)tg.onclick=()=>setState(a,s==='Completada'?'Pendiente':s==='Pendiente'?'En curso':'Completada',id);
   const dPin=sh_.querySelector('#dPin');if(dPin)dPin.onchange=()=>{if(srcOf(a)==='mine')saveAct({...a,pin:dPin.checked?'1':''},stOf(a.id),id,true);else{setPinLocal(id,dPin.checked);render()}};
+  const dH1=sh_.querySelector('#dH1'),dH2=sh_.querySelector('#dH2'),dHx=sh_.querySelector('[data-hx]');
+  if(dH1)dH1.onchange=()=>cambiarHora(a,dH1.value,dH2.value);
+  if(dH2)dH2.onchange=()=>cambiarHora(a,dH1.value,dH2.value);
+  if(dHx)dHx.onclick=()=>cambiarHora(a,'','');
   const dAl=sh_.querySelector('#dAl');if(dAl)dAl.onchange=()=>saveAct({...a,alarma:dAl.checked?'1':''},stOf(a.id),id,true);
   const dPa=sh_.querySelector('[data-pausa]');if(dPa)dPa.onclick=()=>openPausas(a,id);
   const del=sh_.querySelector('[data-del]');
@@ -2297,9 +2318,9 @@ document.addEventListener('pointerdown',e=>{const g=e.target.closest&&e.target.c
 /* Ventana flotante de tareas de hoy (Chrome/Edge en la compu) */
 let PIP_W=null;
 /* Tareas de hoy en el mismo orden manual del panel (byOrder) */
-function pipList(){const t=TODAY;return ACTS.filter(a=>a.inicio<=t&&a.fin>=t&&status(a)!=='Completada').sort(byOrder)}
+function pipList(){const t=TODAY;return ACTS.filter(a=>a.inicio<=t&&a.fin>=t&&status(a)!=='Completada').sort(byDia)}
 function pipRender(){if(!PIP_W)return;const d=PIP_W.document;const L=pipList();
-  d.getElementById('pipBody').innerHTML=L.map(a=>{const c=colorOf(a);return `<div data-id="${esc(a.id)}" style="display:flex;align-items:center;gap:6px;background:${c}2e;color:${c};border-radius:7px;padding:3px 6px 3px 2px;margin:3px 0;font-size:11.5px;font-weight:700;line-height:1.25"><span data-g title="Arrastra para ordenar" style="cursor:grab;touch-action:none;opacity:.6;padding:0 2px;font-size:12px;letter-spacing:-1px">⋮⋮</span><span style="width:14px;height:14px;display:inline-flex;flex:none">${ic(iconOf(a))}</span><span style="flex:1;min-width:0">${esc(a.titulo)}</span></div>${mdots(a)}`}).join('')||'<div style="color:var(--mut);font-size:11.5px">Nada pendiente hoy</div>'}
+  d.getElementById('pipBody').innerHTML=L.map(a=>{const c=colorOf(a);return `<div data-id="${esc(a.id)}" style="display:flex;align-items:center;gap:6px;background:${c}2e;color:${c};border-radius:7px;padding:3px 6px 3px 2px;margin:3px 0;font-size:11.5px;font-weight:700;line-height:1.25"><span data-g title="Arrastra para ordenar" style="cursor:grab;touch-action:none;opacity:.6;padding:0 2px;font-size:12px;letter-spacing:-1px">⋮⋮</span><span style="width:14px;height:14px;display:inline-flex;flex:none">${ic(iconOf(a))}</span><span style="flex:1;min-width:0">${a.hora?`<b style="opacity:.8;margin-right:4px">${hhmm(a.hora)}</b>`:''}${esc(a.titulo)}</span></div>${mdots(a)}`}).join('')||'<div style="color:var(--mut);font-size:11.5px">Nada pendiente hoy</div>'}
 /* Guarda el orden manual de hoy (igual que el panel) */
 function applyOrden(ids){const b=db.batch();ids.forEach((id,k)=>{const a=ACTS.find(x=>x.id===id);if(a){a.orden=(k+1)*10;b.set(COL.doc(id),{orden:a.orden},{merge:true})}});
   b.commit().catch(e=>toast('Error: '+e.message));render();pipRender()}

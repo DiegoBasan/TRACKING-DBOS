@@ -6,6 +6,7 @@ App web instalable (PWA) para seguir actividades:
 - **Lista** con búsqueda y filtros (En curso, Pendientes, Con avances, Atrasadas, Completadas).
 - **Propósitos**: 4º botón del menú de abajo. Metas a corto y mediano plazo con barra de avance, hitos que se marcan (o con % para cursos), fecha meta y notas.
 - **Cumpleaños**: pestaña "Cumples" en el panel del calendario. Lista de amigos y familia (grupo, año opcional, nota), próximos 30 días primero y gráfica de cuántos hay por mes. Salen con un pastel en el día (Mes/Full), como renglón en Semana y 3 días, y con aviso en el panel del día.
+- **Horas por tarea**: en el detalle de una tarea (o al crear/editar) se le pone hora de inicio y, si quieres, de fin. En el panel del día, Mes, Semana, 3 días, la lista y la ventana flotante, las que tienen hora van primero y en orden; las de todo el día van después. Es el mismo campo `hora`/`horaFin` que usa la acción Hora de Entrada.
 - **Atrasadas**: globito rojo en Lista con cuántas van atrasadas (sin las de Elia). El filtro "Atrasadas" muestra todas (las más viejas primero) y cada una dice cuántos días lleva.
 - **Actividades con avances**: se ven como un tracker de envío (✓ completado · ◉ actual · ● pendiente) con línea de tiempo en el detalle.
 - **Firebase Firestore** (proyecto `diagram-diapp`, colección `tracking-dbos`) en tiempo real y con caché sin internet.
