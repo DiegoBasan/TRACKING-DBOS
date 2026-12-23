@@ -215,4 +215,3 @@ PROP_COL.onSnapshot(q => {
   if (!PROPS.length && !q.metadata.fromCache) ROOT.get().then(d => { if (!(d.exists && d.data().propositosSeeded)) seedPropositos() });
   PROP_READY = true; if (S.view === 'prop' && !(LP && LP.active)) render();
 }, e => toast('Propósitos: ' + e.message));
-if (S.view === 'prop') render();

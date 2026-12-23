@@ -54,8 +54,8 @@ function cumpleDayLine(ds) {
 /* ---------- Pestaña "Cumples" del panel ---------- */
 function cumplesCard() {
   const add = `<button class="nadd" id="cumAdd">${ic('plus')} Cumpleaños</button>`;
-  if (!CUM_READY) return `<div class="card notes"><h2>${ic('cake')} Cumpleaños</h2><div class="empty">Cargando…</div></div>`;
-  if (!CUMS.length) return `<div class="card notes"><h2>${ic('cake')} Cumpleaños</h2>
+  if (!CUM_READY) return `<div class="card notes"><h2>Cumpleaños</h2><div class="empty">Cargando…</div></div>`;
+  if (!CUMS.length) return `<div class="card notes"><h2>Cumpleaños</h2>
     <p class="sub">Agrega a tus amigos y familia. Salen con un pastel en el calendario y aquí ves quién sigue.</p>
     <div class="empty">Aún no hay cumpleaños</div><div class="nfoot"><span></span>${add}</div></div>`;
   const L = CUMS.map(c => { const f = cumProx(c); return { c, f, k: dd(TODAY, f) } }).sort((a, b) => a.k - b.k || a.c.nombre.localeCompare(b.c.nombre));
@@ -69,7 +69,7 @@ function cumplesCard() {
   const meses = Array.from({ length: 12 }, (_, i) => { const m = (m0 + i) % 12;
     return { m, n: CUMS.filter(c => Number(String(c.fecha).split('-')[0]) === m + 1).length } });
   const max = Math.max(1, ...meses.map(x => x.n));
-  return `<div class="card notes" id="cumCard"><h2>${ic('cake')} Cumpleaños <small class="cumn">${CUMS.length}</small></h2>
+  return `<div class="card notes" id="cumCard"><h2>Cumpleaños <small class="cumn">${CUMS.length}</small></h2>
     <div class="cumbars">${meses.map(x => `<div title="${MES[x.m]}: ${x.n}"><i style="height:${Math.round(x.n / max * 100)}%"></i><small>${MES3[x.m][0].toUpperCase()}</small></div>`).join('')}</div>
     ${pronto.length ? `<div class="cumsec">Próximos 30 días</div>${pronto.map(row).join('')}` : `<div class="empty">Nadie cumple en los próximos 30 días</div>`}
     ${resto.length ? `<div class="cumsec">Después</div>${resto.map(row).join('')}` : ''}
@@ -124,5 +124,5 @@ function openCumForm(id) {
 /* ---------- Datos en vivo ---------- */
 CUM_COL.onSnapshot(q => {
   CUMS = q.docs.map(d => ({ id: d.id, ...d.data() })).filter(c => c.nombre && c.fecha);
-  CUM_READY = true; if (S.view === 'cal' && !(typeof LP !== 'undefined' && LP && LP.active)) render();
+  CUM_READY = true; if (['cal', 'hoy', 'caj'].includes(S.view) && !(typeof LP !== 'undefined' && LP && LP.active)) render();
 }, e => toast('Cumpleaños: ' + e.message));

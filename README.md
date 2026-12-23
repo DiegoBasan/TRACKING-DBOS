@@ -1,20 +1,30 @@
-# TRACKING-DBOS · Tracker de actividades
+# TRACKING-DBOS · Órbita v4
 
-App web instalable (PWA) para seguir actividades:
+App web instalable (PWA) para ver y mover el día. Respaldo de la versión anterior: rama `respaldo/v3.24.1`.
 
-- **Calendario mensual** con barras de varios días y panel del día.
-- **Lista** con búsqueda y filtros (En curso, Pendientes, Con avances, Atrasadas, Completadas).
-- **Propósitos**: 4º botón del menú de abajo. Metas a corto y mediano plazo con barra de avance, hitos que se marcan (o con % para cursos), fecha meta y notas.
-- **Cumpleaños**: pestaña "Cumples" en el panel del calendario. Lista de amigos y familia (grupo, año opcional, nota), próximos 30 días primero y gráfica de cuántos hay por mes. Salen con un pastel en el día (Mes/Full), como renglón en Semana y 3 días, y con aviso en el panel del día.
-- **Horas por tarea**: en el detalle de una tarea (o al crear/editar) se le pone hora de inicio y, si quieres, de fin. En el panel del día, Mes, Semana, 3 días, la lista y la ventana flotante, las que tienen hora van primero y en orden; las de todo el día van después. Es el mismo campo `hora`/`horaFin` que usa la acción Hora de Entrada.
-- **Atrasadas**: globito rojo en Lista con cuántas van atrasadas (sin las de Elia). El filtro "Atrasadas" muestra todas (las más viejas primero) y cada una dice cuántos días lleva.
-- **Actividades con avances**: se ven como un tracker de envío (✓ completado · ◉ actual · ● pendiente) con línea de tiempo en el detalle.
-- **Firebase Firestore** (proyecto `diagram-diapp`, colección `tracking-dbos`) en tiempo real y con caché sin internet.
-- **Notificaciones push** (Firebase Cloud Messaging) enviadas por GitHub Actions cada hora.
+- **Hoy**: el día como órbita de 24 h (lo que tiene hora, rutinas y la hora actual), qué sigue, atrasadas, tareas y rutinas.
+- **Plan**: un solo zoom de tiempo: 3 días · Semana (todas las tareas de cada día) · Mes · Full · Lista.
+- **Ritmo**: rutinas y propósitos. **Cajón**: post-its, notas rápidas, cumpleaños y vacaciones.
+- **Captura (+)**: escribe "Dentista mañana 5pm @elia !!" y entiende fecha, hora, destino y alarma. También busca.
+- **Repaso** de atrasadas una por una, **Enfoque** con temporizador y **Deshacer** al terminar, mover o borrar.
+- **Firebase Firestore** (proyecto `diagram-diapp`, colección `tracking-dbos`) en tiempo real y con caché sin internet; notificaciones push.
 
-App: https://diegobasan.github.io/TRACKING-DBOS/
+## Gestos y teclado
+Celular: toca el aro = hecha · desliza la fila → hecha, ← mañana · mantén presionada = menú · desliza la pantalla = cambia de día/semana/mes · pellizca = acerca o aleja el tiempo · en Mes, toca un día para ensancharlo y otra vez para abrirlo.
+Compu: `N` nueva · `/` buscar o crear · `1`–`5` zoom · `← →` moverse · `T` hoy · `H P R C` secciones · clic derecho = menú · mantener y arrastrar = mover de día · bordes de una barra = extender.
 
----
+## Archivos
+| Archivo | Qué tiene |
+|---|---|
+| `index.html` | Solo el esqueleto. Al publicar cambios, sube `?v=` aquí, `CACHE` en `sw.js` y `VERSION` en `arranque.js` |
+| `estilos.css` | Todo el diseño. Los colores salen de fichas: `data-theme` (claro/oscuro), `data-luz` (luz del astro), `data-dens` (tamaño) |
+| `nucleo.js` | Íconos, categorías, fechas, Firebase, estado, guardado, notas, post-its, tema |
+| `vistas.js` | Marco, Hoy, Plan, Lista, Cajón y los clics de la app |
+| `gestos.js` | Mantener presionado, deslizar, pellizcar, arrastrar, teclado |
+| `hojas.js` | Captura, detalle, formulario, repaso, enfoque, regalos, ajustes |
+| `captura.js` | Entiende texto en español (función pura; prueba: `node pruebas/captura.test.mjs`) |
+| `rutinas.js` `propositos.js` `cumples.js` `elia.js` `categorias.js` | Módulos |
+| `arranque.js` | Ventana flotante, atajos y datos en vivo |
 
 ## 1. GitHub Pages
 Settings → Pages → *Deploy from a branch* → `main` / `(root)` → Save.

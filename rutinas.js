@@ -244,7 +244,7 @@ function graphHTML() {
   }
   const s = streak();
   return `<button class="gh" data-gtog><b>${t.progreso}</b><small>${t.racha}: ${s} ${t.dias} ${ic(GOPEN ? 'down' : 'right')}</small></button>
-    ${GOPEN ? '' : '<!--'}<div class="gwrap"><div class="gdow">${t.dowS.map((x, i) => `<span>${i % 2 ? x : ''}</span>`).join('')}</div>
+    ${GOPEN ? '' : '<!--'}<div class="gwrap" data-keep="g"><div class="gdow">${t.dowS.map((x, i) => `<span>${i % 2 ? x : ''}</span>`).join('')}</div>
     <div class="gmain"><div class="gmon" style="grid-template-columns:repeat(${W},1fr)">${months}</div><div class="ggrid" style="grid-template-columns:repeat(${W},1fr)">${cols}</div></div></div>
     <div class="gleg"><span>−</span>${[0, 1, 2, 3, 4].map(l => `<i class="g l${l}"></i>`).join('')}<span>+</span></div>${GOPEN ? '' : '-->'}`;
 }
@@ -368,10 +368,9 @@ RUT_COL.onSnapshot(q => {
       b.set(ROOT, { rutinasSeeded: true }, { merge: true }); b.commit();
     });
   }
-  RUT_READY = true; if (S.view === 'rut' && !(LP && LP.active)) render();
+  RUT_READY = true; if ((S.view === 'rut' || S.view === 'hoy') && !(LP && LP.active)) render();
 }, e => toast('Rutinas: ' + e.message));
 LOG_COL.onSnapshot(q => {
   LOG = {}; q.docs.forEach(d => { const o = { ...d.data() }; delete o.actualizado; LOG[d.id] = o });
-  if (S.view === 'rut') render();
+  if (S.view === 'rut' || S.view === 'hoy') render();
 }, () => {});
-if (S.view === 'rut') render();

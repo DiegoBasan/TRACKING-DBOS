@@ -29,8 +29,9 @@ self.addEventListener('notificationclick', e => {
   }));
 });
 
-const CACHE = 'tracker-v81';
-const SHELL = ['./', 'index.html', 'categorias.js', 'rutinas.js', 'propositos.js', 'cumples.js', 'elia.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const CACHE = 'orbita-v4.0.0';
+const SHELL = ['./', 'index.html', 'estilos.css', 'categorias.js', 'captura.js', 'nucleo.js', 'vistas.js', 'gestos.js', 'hojas.js', 'rutinas.js', 'propositos.js', 'cumples.js', 'elia.js', 'arranque.js',
+  'manifest.webmanifest', 'fuentes/geist.woff2', 'fuentes/geist-mono.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -46,6 +47,6 @@ self.addEventListener('fetch', e => {
       const copy = r.clone();
       caches.open(CACHE).then(c => c.put(e.request, copy));
       return r;
-    }).catch(() => caches.match(e.request).then(r => r || caches.match('index.html')))
+    }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html')))
   );
 });
