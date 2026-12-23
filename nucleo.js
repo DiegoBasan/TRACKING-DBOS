@@ -152,8 +152,11 @@ const ICON_RX=ICON_KW.map(([i,v])=>[i,v.map(mk)]);
 function detectCat(text){const t=norm(text);if(/!!/.test(text))return'urgente';for(const k of CAT_ORDER)if(CAT_RX[k].some(r=>r.test(t)))return k;return'general'}
 function detectIcon(text){const t=norm(text);for(const[i,rs]of ICON_RX)if(rs.some(r=>r.test(t)))return i;return''}
 const autoText=a=>(a.titulo||'')+' '+(a.notas||'');
-const catOf=a=>CATS[a.categoria]?a.categoria:detectCat(autoText(a));
-const iconOf=a=>(a.icono&&ICONS[a.icono])?a.icono:(detectIcon(autoText(a))||CATS[catOf(a)].i);
+/* Detectar categoría e ícono pasa cientos de expresiones por tarea: se calcula una vez por texto y se guarda */
+const MEMC=new Map(),MEMI=new Map(),memo=(m,f)=>t=>{let v=m.get(t);if(v===undefined){v=f(t);if(m.size>4000)m.clear();m.set(t,v)}return v};
+const catDe=memo(MEMC,detectCat),icoDe=memo(MEMI,detectIcon);
+const catOf=a=>CATS[a.categoria]?a.categoria:catDe(autoText(a));
+const iconOf=a=>(a.icono&&ICONS[a.icono])?a.icono:(icoDe(autoText(a))||CATS[catOf(a)].i);
 /* En modo Todo: azul = Notion, naranja = tuyas, morado = Elia */
 const ORIGIN={notion:'#3b82f6',elia:'#8b5cf6',mine:'#f97316'};
 /* Rojo: tareas de Notion con status HOY / TF HOY (modo activable) y tareas personales con alarma */
@@ -184,10 +187,11 @@ const barCls=a=>{const s=status(a);if(COLMODE==='verde'&&s==='Completada')return
 const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const MES3=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 const DIAS=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
-const P=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const P=s=>{s=String(s);return new Date(+s.slice(0,4),(+s.slice(5,7)||1)-1,+s.slice(8,10)||1)};
 const Y=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
-const dd=(a,b)=>Math.round((P(b)-P(a))/864e5);
+const DN=new Map(),diaN=s=>{let v=DN.get(s);if(v===undefined){v=Math.round(Date.UTC(+s.slice(0,4),(+s.slice(5,7)||1)-1,+s.slice(8,10)||1)/864e5);DN.set(s,v)}return v};
+const dd=(a,b)=>diaN(String(b))-diaN(String(a));
 const sh=s=>{if(!s)return '—';const d=P(s);return d.getDate()+' '+MES3[d.getMonth()]};
 const shY=s=>{if(!s)return '';const d=P(s);return d.getDate()+' '+MES3[d.getMonth()]+' '+d.getFullYear()};
 const TODAY=Y(new Date());
@@ -237,10 +241,11 @@ function applyFilter(){ACTS=RAW.filter(visible).concat(ELIA).filter(a=>!S.hide.h
 function ingest(docs){
   RAW=docs.filter(a=>a&&a.id&&a.inicio).map(a=>{const o={};FIELDS.forEach(k=>o[k]=a[k]??'');o.tipo=o.tipo||'simple';o.estado=o.estado||'Pendiente';o.fin=o.fin||o.inicio;return o});
   applyFilter();
-  STAGES=[];
-  docs.forEach(a=>(a.etapas||[]).forEach((e,i)=>STAGES.push({...e,actividadId:a.id,orden:i+1,completada:!!e.completada})));
+  const st=[];docs.forEach(a=>(a.etapas||[]).forEach((e,i)=>st.push({...e,actividadId:a.id,orden:i+1,completada:!!e.completada})));STAGES=st;
 }
-const stOf=id=>STAGES.filter(s=>s.actividadId===id).sort((a,b)=>a.orden-b.orden);
+/* Avances agrupados por tarea; se rehace solo cuando STAGES cambia */
+let ST_REF=null,ST_MAP=new Map();const SIN=[];
+const stOf=id=>{if(ST_REF!==STAGES){ST_REF=STAGES;ST_MAP=new Map();STAGES.forEach(s=>{const l=ST_MAP.get(s.actividadId);l?l.push(s):ST_MAP.set(s.actividadId,[s])});ST_MAP.forEach(l=>l.sort((a,b)=>a.orden-b.orden))}return ST_MAP.get(id)||SIN};
 const isTrk=a=>a.tipo==='tracker';
 function prog(a){const st=stOf(a.id);const d=st.filter(s=>s.completada).length;return{st,d,n:st.length,pct:st.length?Math.round(d/st.length*100):(a.estado==='Completada'?100:0)}}
 /* Mini barra de avances con puntos (calendario y ventana flotante) */
@@ -275,6 +280,7 @@ function autoEstado(st){const d=st.filter(s=>s.completada).length;return st.leng
 /* Guardar */
 function saveAct(a,st,reopen,silent){
   const i=ACTS.findIndex(x=>x.id===a.id);if(i>=0)ACTS[i]=a;else ACTS.push(a);
+  if(a.fuente!=='elia'){const r=RAW.findIndex(x=>x.id===a.id);if(r>=0)RAW[r]=a;else RAW.push(a)}
   STAGES=STAGES.filter(s=>s.actividadId!==a.id).concat(st.map((s,k)=>({...s,actividadId:a.id,orden:k+1})));
   render();if(reopen)openDetail(reopen);
   const doc={};FIELDS.forEach(k=>doc[k]=a[k]??'');
@@ -322,6 +328,10 @@ let tt;function toast(m,undo){const t=$('toast');t.innerHTML='';t.append(Object.
 /* Agenda → Notion: se pide al abrir, tras guardar algo (con pausa de 4 s) y cada 5 min mientras esté abierta */
 let AG_T=null;const agendaPing=()=>{clearTimeout(AG_T);AG_T=setTimeout(()=>fetch(FN+'agenda-sync').catch(()=>{}),4000)};
 setInterval(()=>fetch(FN+'agenda-sync').catch(()=>{}),5*60e3);
+/* Datos de la última vez, para pintar al instante al abrir (luego Firestore los pone al día) */
+const guardaAntes={};
+function recuerda(k,v){clearTimeout(guardaAntes[k]);guardaAntes[k]=setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>LS.set('antes-'+k,JSON.stringify(v,(x,y)=>x==='actualizado'||x==='creado'&&typeof y==='object'?undefined:y))),1500)}
+function antes(k){try{return JSON.parse(LS.get('antes-'+k,'null'))}catch(e){return null}}
 /* Si la app se queda abierta y cambia el día, se recarga sola al volver a verla */
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Y(new Date())!==TODAY&&!document.querySelector('.sheet.show'))location.reload()});
 
@@ -336,8 +346,8 @@ const mq=matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(){
   const dark=THEME==='dark'||(THEME==='auto'&&mq.matches),r=document.documentElement;
   r.dataset.theme=dark?'dark':'light';r.dataset.luz=LUZ==='auto'?luzHora():LUZ;
-  r.dataset.dens=LS.get('dens','normal');
-  $('metaTheme').setAttribute('content',dark?'#060807':'#f0f0ee');
+  r.dataset.dens=LS.get('dens','normal');r.dataset.fondo=LS.get('fondo','bruma');
+  $('metaTheme').setAttribute('content',dark?'#0c0e13':'#eceef2');
   if(PIP_W){PIP_W.document.documentElement.dataset.theme=r.dataset.theme;PIP_W.document.documentElement.dataset.luz=r.dataset.luz}
 }
 mq.addEventListener?.('change',applyTheme);setInterval(applyTheme,10*60e3);

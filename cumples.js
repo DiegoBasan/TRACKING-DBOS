@@ -124,5 +124,5 @@ function openCumForm(id) {
 /* ---------- Datos en vivo ---------- */
 CUM_COL.onSnapshot(q => {
   CUMS = q.docs.map(d => ({ id: d.id, ...d.data() })).filter(c => c.nombre && c.fecha);
-  CUM_READY = true; if (['cal', 'hoy', 'caj'].includes(S.view) && !(typeof LP !== 'undefined' && LP && LP.active)) render();
+  CUM_READY = true; recuerda('cumples', CUMS); if (['cal', 'hoy', 'caj'].includes(S.view)) pide();
 }, e => toast('Cumpleaños: ' + e.message));

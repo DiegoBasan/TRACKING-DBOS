@@ -213,5 +213,5 @@ function seedPropositos() {
 PROP_COL.onSnapshot(q => {
   PROPS = q.docs.map(d => d.data()).sort((a, b) => (a.orden || 0) - (b.orden || 0));
   if (!PROPS.length && !q.metadata.fromCache) ROOT.get().then(d => { if (!(d.exists && d.data().propositosSeeded)) seedPropositos() });
-  PROP_READY = true; if (S.view === 'prop' && !(LP && LP.active)) render();
+  PROP_READY = true; if (S.view === 'prop') pide();
 }, e => toast('Propósitos: ' + e.message));

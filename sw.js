@@ -29,9 +29,9 @@ self.addEventListener('notificationclick', e => {
   }));
 });
 
-const CACHE = 'orbita-v4.0.1';
-const SHELL = ['./', 'index.html', 'estilos.css', 'categorias.js', 'captura.js', 'nucleo.js', 'vistas.js', 'gestos.js', 'hojas.js', 'rutinas.js', 'propositos.js', 'cumples.js', 'elia.js', 'arranque.js',
-  'manifest.webmanifest', 'fuentes/geist.woff2', 'fuentes/geist-mono.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const CACHE = 'orbita-v4.1.0';
+const V = '?v=4.1.0';
+const SHELL = ['./', 'index.html', 'estilos.css' + V, 'categorias.js' + V, 'captura.js' + V, 'nucleo.js' + V, 'vistas.js' + V, 'gestos.js' + V, 'hojas.js' + V, 'rutinas.js' + V, 'propositos.js' + V, 'cumples.js' + V, 'elia.js' + V, 'arranque.js' + V, 'manifest.webmanifest', 'fuentes/geist.woff2', 'fuentes/geist-mono.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -39,14 +39,23 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
+/* Archivos con versión (?v=), fuentes, íconos y el SDK de Firebase: directo de la memoria del equipo (no cambian).
+   La página: de la red, pero si tarda más de 1.5 s se abre la guardada y se actualiza por detrás */
+const guarda = (req, r) => { if (r && r.ok) { const c = r.clone(); caches.open(CACHE).then(k => k.put(req, c)) } return r };
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return; // Firebase y fuentes: directo a red
-  e.respondWith(
-    fetch(e.request).then(r => {
-      const copy = r.clone();
-      caches.open(CACHE).then(c => c.put(e.request, copy));
-      return r;
-    }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html')))
-  );
+  if (e.request.method !== 'GET') return;
+  const sdk = url.origin === 'https://www.gstatic.com' && url.pathname.startsWith('/firebasejs/');
+  if (!sdk && url.origin !== location.origin) return; // Firestore y lo demás: directo a red
+  const fijo = sdk || url.searchParams.has('v') || /\/(fuentes|icons)\//.test(url.pathname);
+  if (fijo) {
+    e.respondWith(caches.match(e.request).then(r => r || (sdk ? fetch(url.href, { mode: 'cors' }).then(x => guarda(e.request, x)).catch(() => fetch(e.request))
+      : fetch(e.request).then(x => guarda(e.request, x)).catch(() => caches.match(e.request, { ignoreSearch: true })))));
+    return;
+  }
+  const red = fetch(e.request).then(r => guarda(e.request, r));
+  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(vieja => vieja
+    ? Promise.race([red, new Promise(ok => setTimeout(() => ok(vieja), 1500))]).catch(() => vieja)
+    : red.catch(() => caches.match('index.html'))));
+  e.waitUntil(red.catch(() => {}));
 });

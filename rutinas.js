@@ -368,9 +368,9 @@ RUT_COL.onSnapshot(q => {
       b.set(ROOT, { rutinasSeeded: true }, { merge: true }); b.commit();
     });
   }
-  RUT_READY = true; if ((S.view === 'rut' || S.view === 'hoy') && !(LP && LP.active)) render();
+  RUT_READY = true; recuerda('rutinas', RUTS); if (S.view === 'rut' || S.view === 'hoy') pide();
 }, e => toast('Rutinas: ' + e.message));
 LOG_COL.onSnapshot(q => {
   LOG = {}; q.docs.forEach(d => { const o = { ...d.data() }; delete o.actualizado; LOG[d.id] = o });
-  if (S.view === 'rut' || S.view === 'hoy') render();
+  recuerda('rutlog', LOG); if (S.view === 'rut' || S.view === 'hoy') pide();
 }, () => {});

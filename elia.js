@@ -97,8 +97,7 @@ function eliaItems() {
 }
 function eliaPush() {
   ELIA = eliaItems(); applyFilter();
-  if ((LP && LP.active) || DRAG) return;
-  render();
+  pide();
 }
 
 /* ---------- Detalle (solo lectura) ---------- */

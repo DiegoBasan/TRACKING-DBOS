@@ -81,21 +81,21 @@ function opciones(a){
   o.push({t:'Enfocar',i:'foco',f:()=>openFoco(a.id)});
   return o;
 }
-function bindLP(el){
-  el.addEventListener('pointerdown',e=>{
-    if(e.button>0||e.target.closest('[data-grip],[data-ok],[data-tg]'))return;
-    if(S.selMode){e.preventDefault();LP={el,id:el.dataset.lp,x0:e.clientX,y0:e.clientY,active:false,pick:true,timer:0};return}
-    if(el.classList.contains('bar')&&fino()){const edge=barEdge(el,e);if(edge){lpResize(el,e,edge);return}}
-    LP={el,id:el.dataset.lp,x0:e.clientX,y0:e.clientY,active:false,timer:setTimeout(lpActivate,fino()?220:320)};
-    el.classList.add('pressing');
-  });
-  el.addEventListener('contextmenu',e=>{e.preventDefault();if(!fino())return;
-    lpCancel();LP={el,id:el.dataset.lp,x0:e.clientX,y0:e.clientY,active:false,click:true};lpActivate();
-    if(!LP)return;const L=LP;
-    L.bub.querySelectorAll('.lpi').forEach((x,i)=>{x.onmouseenter=()=>L.bub.querySelectorAll('.lpi').forEach((y,k)=>y.classList.toggle('on',k===i));x.onclick=()=>{lpClose();L.ops[i].f()}});
-    L.ov.onclick=lpClose;L.ov.oncontextmenu=ev=>{ev.preventDefault();lpClose()};
-  });
-}
+/* Una escucha para todas las tareas (antes eran dos por tarea) */
+document.addEventListener('pointerdown',e=>{
+  const el=e.target.closest?.('#view [data-lp]');if(!el||e.button>0||e.target.closest('[data-grip],[data-ok],[data-tg]'))return;
+  if(el.dataset.rid)desliza(el,e);
+  if(S.selMode){LP={el,id:el.dataset.lp,x0:e.clientX,y0:e.clientY,active:false,pick:true,timer:0};return}
+  if(fino()&&el.classList.contains('bar')){const edge=barEdge(el,e);if(edge){lpResize(el,e,edge);return}}
+  LP={el,id:el.dataset.lp,x0:e.clientX,y0:e.clientY,active:false,timer:setTimeout(lpActivate,fino()?220:320)};el.classList.add('pressing');
+});
+document.addEventListener('contextmenu',e=>{
+  const el=e.target.closest?.('#view [data-lp]');if(!el)return;e.preventDefault();if(!fino())return;
+  lpCancel();LP={el,id:el.dataset.lp,x0:e.clientX,y0:e.clientY,active:false,click:true};lpActivate();
+  if(!LP)return;const L=LP;
+  L.bub.querySelectorAll('.lpi').forEach((x,i)=>{x.onmouseenter=()=>L.bub.querySelectorAll('.lpi').forEach((y,k)=>y.classList.toggle('on',k===i));x.onclick=()=>{lpClose();L.ops[i].f()}});
+  L.ov.onclick=lpClose;L.ov.oncontextmenu=ev=>{ev.preventDefault();lpClose()};
+});
 function lpClose(){if(!LP)return;LP.bub?.remove();LP.ov?.remove();LP.el.classList.remove('pressing');LP=null}
 function lpCancel(){if(!LP)return;clearTimeout(LP.timer);LP.el.classList.remove('pressing');LP=null}
 /* Día bajo el puntero, en cualquier vista (celda del mes, columna de la semana o de 3 días) */
@@ -155,15 +155,14 @@ function lpEnd(e){
 document.addEventListener('pointermove',lpMove,{passive:true});
 document.addEventListener('pointerup',lpEnd);
 document.addEventListener('pointercancel',()=>{if(LP&&(LP.active||LP.click))return;lpCancel()});
-document.addEventListener('touchmove',e=>{if((LP&&LP.active)||DSL?.on)e.preventDefault()},{passive:false});
+/* Solo se detiene el scroll mientras el menú de una tarea está abierto; deslizar filas y pellizcar los resuelve touch-action en el CSS */
+$('view').addEventListener('touchmove',e=>{if(LP&&LP.active)e.preventDefault()},{passive:false});
 
 /* =========================================================
    DESLIZAR UNA FILA: → hecha · ← mañana
    ========================================================= */
 let DSL=null,ZW=0;
-function desliza(row){
-  row.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||e.target.closest('[data-ok]')||S.selMode)return;const a=ACTS.find(x=>x.id===row.dataset.rid);if(!a||a.fuente==='elia')return;DSL={row,a,x:e.clientX,y:e.clientY,on:false,dx:0}});
-}
+function desliza(row,e){if(e.pointerType==='mouse'||S.selMode)return;const a=ACTS.find(x=>x.id===row.dataset.rid);if(a&&a.fuente!=='elia')DSL={row,a,x:e.clientX,y:e.clientY,on:false,dx:0}}
 document.addEventListener('pointermove',e=>{
   if(!DSL||(LP&&LP.active))return;const D=DSL,dx=e.clientX-D.x,dy=e.clientY-D.y;
   if(!D.on){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){DSL=null;return}if(Math.abs(dx)<14)return;D.on=true;lpCancel();D.row.classList.add('dsz')}
@@ -187,10 +186,10 @@ addEventListener('touchstart',e=>{
   const t=e.touches[0];TG=e.target.closest('[data-desliza],.chips,.vac,input,textarea,.post,.side,.stp')&&!e.target.closest('.stira')?null:{x:t.clientX,y:t.clientY,t:Date.now()};
 },{passive:true});
 addEventListener('touchmove',e=>{
-  if(!TG||!TG.p||e.touches.length!==2)return;e.preventDefault();
+  if(!TG||!TG.p||e.touches.length!==2)return;
   const[a,b]=e.touches,k=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/TG.p,i=ZOOMS.indexOf(S.cmode);
   if(k>1.28&&i>0){TG=null;navigator.vibrate?.(14);zoom(ZOOMS[i-1])}else if(k<.78&&i<3){TG=null;navigator.vibrate?.(14);zoom(ZOOMS[i+1])}
-},{passive:false});
+},{passive:true});
 addEventListener('touchend',e=>{
   if(!TG||TG.p||(LP&&LP.active)){TG=null;return}const t=e.changedTouches[0],dx=t.clientX-TG.x,dy=t.clientY-TG.y,dt=Date.now()-TG.t;TG=null;
   if(Math.abs(dx)>64&&Math.abs(dx)>Math.abs(dy)*2&&dt<600)mover(dx<0?1:-1);

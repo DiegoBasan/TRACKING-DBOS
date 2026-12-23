@@ -79,30 +79,39 @@ const filtrosOn=()=>S.hide.size>0||S.selMode;
 function marco(){
   const s=SECC(),[su,ti]=titulos(),nl=lateList().length;
   document.body.dataset.sec=s;document.body.dataset.view=S.view;document.body.dataset.cmode=S.view==='cal'?S.cmode:'';
-  $('supra').textContent=su;$('title').textContent=ti;
+  if($('supra').textContent!==su)$('supra').textContent=su;if($('title').textContent!==ti)$('title').textContent=ti;
   const nav=(S.view==='cal'&&S.cmode!=='full')||S.view==='hoy';
-  $('navf').innerHTML=(nav?`<button class="tb" data-mov="-1" aria-label="Anterior">${ic('left')}</button>`:'')+(enHoy()?'':nav||S.view==='cal'?`<button class="tb tx" data-ahora>Hoy</button>`:'')+(nav?`<button class="tb" data-mov="1" aria-label="Siguiente">${ic('right')}</button>`:'');
-  $('fuentes').innerHTML=s==='plan'?fuentesHTML():'';
+  pon($('navf'),(nav?`<button class="tb" data-mov="-1" aria-label="Anterior">${ic('left')}</button>`:'')+(enHoy()?'':nav||S.view==='cal'?`<button class="tb tx" data-ahora>Hoy</button>`:'')+(nav?`<button class="tb" data-mov="1" aria-label="Siguiente">${ic('right')}</button>`:''));
+  pon($('fuentes'),s==='plan'?fuentesHTML():'');
   $('btnPanel').hidden=S.view!=='cal';
-  const th=tiraHTML(),t=$('tira');if(t.dataset.h!==th){t.innerHTML=th;t.dataset.h=th}t.hidden=!th;document.body.classList.toggle('contira',!!th);
+  const th=tiraHTML(),t=$('tira'),casa=isDesk()?$('top'):document.body;if(t.parentNode!==casa)casa.append(t);if(t.dataset.h!==th){t.innerHTML=th;t.dataset.h=th}t.hidden=!th;document.body.classList.toggle('contira',!!th);
   const nv=[['hoy','orbe','Hoy'],['plan','capas','Plan'],['rit','ritmo','Ritmo'],['caj','cajon','Cajón']];
   const bt=([k,i,n])=>`<button data-ir="${k}" class="${s===k?'on':''}" ${s===k?'aria-current="page"':''}>${ic(i)}<span>${n}</span>${k==='hoy'&&nl?`<b class="tbadge">${nl>99?'99+':nl}</b>`:''}</button>`;
   const dk=nv.slice(0,2).map(bt).join('')+`<button class="mas" data-capta aria-label="Nueva tarea o buscar">${ic('plus')}</button>`+nv.slice(2).map(bt).join('');
   if($('dock').dataset.h!==dk){$('dock').innerHTML=dk;$('dock').dataset.h=dk}
   const rl=nv.map(bt).join('');if($('rnav').dataset.h!==rl){$('rnav').innerHTML=rl;$('rnav').dataset.h=rl}
-  /* El astro sube conforme avanzas el día */
-  const L=enDia(TODAY).filter(a=>a.eKind!=='evento'),p=L.length?L.filter(hecha).length/L.length:0;
-  document.documentElement.style.setProperty('--avance',p.toFixed(3));
+  /* Celular: los días de la semana viven dentro de la barra fija; así nada se recoloca al deslizar */
+  const dias=S.view==='cal'&&(S.cmode==='mes'||S.cmode==='full')&&!isDesk();document.body.classList.toggle('condias',dias);
+  if(dias){const dw=P(S.sel).getDay();document.body.style.setProperty('--cols',lente(dw));const h=dowHTML(dw);if($('dias').dataset.h!==h){$('dias').innerHTML=h;$('dias').dataset.h=h}}
   renderSel();
 }
 const fuentesHTML=()=>[['notion','Notion'],['mine','Mías'],['elia','Elia']].filter(([k])=>k!=='elia'||!HIDE_ELIA()).map(([k,n])=>`<button data-src="${k}" class="fu ${S.hide.has(k)?'off':''}" aria-pressed="${!S.hide.has(k)}" style="--c:${ORIGIN[k]}"><i></i>${n}</button>`).join('');
 
+const pon=(e,h)=>{if(e.dataset.h!==h){e.innerHTML=h;e.dataset.h=h}};
+/* Repintado: si el resultado es idéntico al que ya está en pantalla no se toca nada.
+   pide() junta varios avisos de datos en un solo repintado por cuadro */
+let ULT='',PID=0;
+function pide(){if(PID)return;PID=requestAnimationFrame(()=>{PID=0;if((LP&&LP.active)||DRAG||DSL?.on)return void setTimeout(pide,400);render()})}
 function render(){
+  if(PID){cancelAnimationFrame(PID);PID=0}
   const nv=$('nIn')?.value||'',nf=document.activeElement?.id==='nIn',fq=document.activeElement?.id==='q';
+  const html=S.view==='hoy'?hoyView():S.view==='cal'?planView():S.view==='list'?listView():S.view==='caj'?cajonView():
+    S.view==='rut'?(typeof routinesView==='function'?routinesView():''):(typeof propositosView==='function'?propositosView():'');
+  if(html===ULT&&$('view').firstChild){marco();remate();return}
+  ULT=html;
   const keep=[...document.querySelectorAll('[data-keep]')].map(e=>[e.dataset.keep,e.scrollTop,e.scrollLeft]);
   marco();
-  $('view').innerHTML=S.view==='hoy'?hoyView():S.view==='cal'?planView():S.view==='list'?listView():S.view==='caj'?cajonView():
-    S.view==='rut'?(typeof routinesView==='function'?routinesView():''):(typeof propositosView==='function'?propositosView():'');
+  $('view').innerHTML=html;
   bindView();
   keep.forEach(([k,y,x])=>{const e=document.querySelector(`[data-keep="${k}"]`);if(e){e.scrollTop=y;e.scrollLeft=x}});
   if(S.view==='rut'&&typeof bindRoutines==='function')bindRoutines();
@@ -110,9 +119,13 @@ function render(){
   if(typeof bindCumples==='function')bindCumples();
   const ni=$('nIn');if(ni&&nv)ni.value=nv;if(ni&&nf)ni.focus();
   if(fq&&$('q')){const q=$('q');q.focus();q.setSelectionRange(q.value.length,q.value.length)}
-  if(S.jump&&S.view==='cal'){S.jump=false;requestAnimationFrame(irAHoy)}
+  remate();
+}
+function remate(){
+  if(S.jump&&S.view==='cal'){S.jump=false;irAHoy()}
   if(S.hlScroll){S.hlScroll=false;setTimeout(()=>document.querySelector('.hl')?.scrollIntoView({block:'center',behavior:'smooth'}),0)}
   if(typeof pipRender==='function')pipRender();
+  vigilaMes();
 }
 /* Deja el día de hoy a la vista: centrado en Full, arriba en Semana si queda fuera de pantalla */
 function irAHoy(){
@@ -150,7 +163,7 @@ function rowHTML(a,op={}){
 function ficha(a,ds){
   const p=prog(a),n=dd(a.inicio,a.fin)+1,sigue=a.inicio<ds;
   return`<div class="fi ${barCls(a)} ${sigue?'sigue':''} ${n>1&&a.fin>ds?'va':''} ${S.hl===a.id?'hl':''} ${SEL.has(a.id)?'sel':''}" style="--c:${colorOf(a)}" data-lp="${esc(a.id)}">
-    <span class="tx"><span class="nw">${ic(isPin(a)?'pin':iconOf(a),'ii')}${a.hora?`<b class="bh">${hhmm(a.hora)}</b>`:''}</span>${esc(a.titulo)}</span>${n>1?`<small class="nd2">${dd(a.inicio,ds)+1}/${n}</small>`:''}${p.n?`<i class="fp" style="width:${p.pct}%"></i>`:''}</div>`;
+    <span class="tx"><span class="nw">${ic(isPin(a)?'pin':iconOf(a),'ii')}${a.hora?`<b class="bh">${hhmm(a.hora)}</b></span> `:'</span>'}${esc(a.titulo)}</span>${n>1?`<small class="nd2">${dd(a.inicio,ds)+1}/${n}</small>`:''}${p.n?`<i class="fp" style="width:${p.pct}%"></i>`:''}</div>`;
 }
 const cumFi=ds=>typeof cumsDelDia==='function'?cumsDelDia(ds).map(c=>`<div class="fi cumi" style="--c:${CUM_COLOR}" data-cumopen="${esc(c.id)}"><span class="tx">${ic('cake','ii')}${esc(c.nombre)}${cumEdad(c,ds)?` · ${cumEdad(c,ds)}`:''}</span></div>`).join(''):'';
 
@@ -247,6 +260,7 @@ function dayPanel(){
     <button class="dash" data-addday>${ic('plus')} Agregar este día</button></div>`;
 }
 /* Lente (celular): la columna del día elegido se ensancha para leerse, sin perder el resto del mes */
+const dowHTML=dw=>DIAS.map((n,i)=>`<span class="${i===dw?'on':''}">${isDesk()?n.slice(0,3):n[0]}</span>`).join('');
 const lente=dow=>isDesk()?'':Array.from({length:7},(_,i)=>`minmax(0,${i===dow?2.15:1}fr)`).join(' ');
 function calView(){
   /* Full: desde 5 meses antes hasta 3 meses después del mes actual, todo seguido para desplazarse */
@@ -277,13 +291,13 @@ function calView(){
       h+=`<button class="day ${!full&&d.getMonth()!==m.getMonth()?'out':''} ${full&&d.getMonth()%2?'alt':''} ${ds===TODAY?'tod esHoy':''} ${ds===S.sel?'sel':''} ${ds<TODAY?'pas':''}" style="grid-column:${i+1}" data-day="${ds}" data-dia="${ds}"><span class="n">${d.getDate()}</span>${d.getDate()===1?`<em>${MES3[d.getMonth()]}</em>`:''}${typeof cumpleMark==='function'?cumpleMark(ds):''}</button>`;
     }
     segs.forEach(({a,c0,c1,l,cl,cr})=>{
-      h+=`<div class="bar ${barCls(a)} ${c1>c0?'lg':''} ${cl?'cl':''} ${cr?'cr':''} ${S.hl===a.id?'hl':''} ${SEL.has(a.id)?'sel':''}" style="--c:${colorOf(a)};grid-column:${c0+1}/${c1+2};grid-row:${l+2}" data-lp="${esc(a.id)}"><span class="tx"><span class="nw">${ic(isPin(a)?'pin':iconOf(a),'ii')}${a.hora?`<b class="bh">${hhmm(a.hora)}</b>`:''}</span>${esc(a.titulo)}</span>${c1>c0?mdots(a):''}</div>`;
+      h+=`<div class="bar ${barCls(a)} ${c1>c0?'lg':''} ${cl?'cl':''} ${cr?'cr':''} ${S.hl===a.id?'hl':''} ${SEL.has(a.id)?'sel':''}" style="--c:${colorOf(a)};grid-column:${c0+1}/${c1+2};grid-row:${l+2}" data-lp="${esc(a.id)}"><span class="tx"><span class="nw">${ic(isPin(a)?'pin':iconOf(a),'ii')}${a.hora?`<b class="bh">${hhmm(a.hora)}</b></span> `:'</span>'}${esc(a.titulo)}</span>${c1>c0?mdots(a):''}</div>`;
     });
     gaps.forEach(({a,c0,c1,l})=>{h+=`<div class="gapln" style="--c:${colorOf(a)};grid-column:${c0+1}/${c1+2};grid-row:${l+2}"></div>`});
     weeks+=h+'</div>';
   }
-  const dw=P(S.sel).getDay(),cols=lente(dw);
-  return`<div class="cal ${full?'full':''}" ${cols?`style="--cols:${cols}"`:''}><div class="dow">${DIAS.map((n,i)=>`<span class="${i===dw?'on':''}">${isDesk()?n.slice(0,3):n[0]}</span>`).join('')}</div>${weeks}</div>`;
+  const dw=P(S.sel).getDay();
+  return`<div class="cal ${full?'full':''}">${isDesk()?`<div class="dow">${dowHTML(dw)}</div>`:''}${weeks}</div>`;
 }
 /* Semana. Celular: un bloque por día con TODAS sus tareas en fichas que fluyen. Compu: siete columnas para arrastrar entre días */
 function weekView(){
@@ -360,17 +374,16 @@ function terminar(id){
   setState(a,hecha(a)?'Pendiente':'Completada');
 }
 function bindView(){
-  const v=$('view');v.querySelectorAll('[data-lp]').forEach(bindLP);v.querySelectorAll('[data-desliza]').forEach(desliza);
-  const dl=$('dlist');if(dl)bindReorder(dl);
+    const dl=$('dlist');if(dl)bindReorder(dl);
   bindNotes();bindPosts();
   const q=$('q');if(q)q.oninput=()=>{S.q=q.value;render()};
 }
 /* Un solo escucha para todos los botones con data-*: así un repintado nunca deja botones muertos */
 document.addEventListener('click',e=>{
   const b=e.target.closest?.('[data-ir],[data-zoom],[data-ritmo],[data-caj],[data-sside],[data-mov],[data-ahora],[data-vista],[data-capta],[data-src],[data-hdia],[data-ok],[data-tg],[data-abre],[data-salta],[data-foco],[data-repaso],[data-verh],[data-addday],[data-addon],[data-day],[data-f],[data-rk],[data-smov]');
-  if(!b||b.disabled||!b.closest('#app,#dock,#selBar'))return;const d=b.dataset;
-  if('ok'in d){b.classList.add('pop');setTimeout(()=>terminar(d.ok),160);return}
-  if('tg'in d){e.stopPropagation();navigator.vibrate?.(8);if(b.classList.contains('nd'))b.classList.toggle('ok');setTimeout(()=>toggleStage(d.tg,+d.i),120);return}
+  if(!b||b.disabled||!b.closest('#app,#dock,#tira,#selBar'))return;const d=b.dataset;
+  if('ok'in d){b.classList.add('pop');setTimeout(()=>terminar(d.ok),90);return}
+  if('tg'in d){e.stopPropagation();navigator.vibrate?.(8);if(b.classList.contains('nd'))b.classList.toggle('ok');setTimeout(()=>toggleStage(d.tg,+d.i),60);return}
   if('ir'in d)return ir(d.ir);
   if('zoom'in d)return zoom(d.zoom);
   if('ritmo'in d)return ir(d.ritmo);
@@ -390,7 +403,7 @@ document.addEventListener('click',e=>{
   if('addday'in d)return openCaptura(S.sel);
   if('addon'in d)return openCaptura(d.addon);
   if('f'in d){S.filter=S.filter===d.f&&d.f!=='all'?'all':d.f;render();return}
-  if('rk'in d){const k=d.rk+'_'+d.i,val=!isDone(TODAY,k);b.classList.add('pop');navigator.vibrate?.(12);LOG[TODAY]={...(LOG[TODAY]||{}),[k]:val};LOG_COL.doc(TODAY).set({[k]:val},{merge:true}).catch(er=>toast('Error: '+er.message));setTimeout(render,320);return}
+  if('rk'in d){const k=d.rk+'_'+d.i,val=!isDone(TODAY,k);b.classList.add('pop');navigator.vibrate?.(12);LOG[TODAY]={...(LOG[TODAY]||{}),[k]:val};LOG_COL.doc(TODAY).set({[k]:val},{merge:true}).catch(er=>toast('Error: '+er.message));setTimeout(render,220);return}
   if('smov'in d){
     if(d.smov==='cancel'){S.selMode=false;SEL.clear();render();return}
     if(d.smov==='hecha'){const l=[...SEL];S.selMode=false;SEL.clear();l.forEach(id=>{const a=ACTS.find(x=>x.id===id);if(a&&a.fuente!=='elia')setState(a,'Completada')});toast(`${l.length} hechas`);render();return}
@@ -400,16 +413,20 @@ document.addEventListener('click',e=>{
     if(S.sel===d.day&&!isDesk()){ir('hoy',{dia:d.day});return}
     S.sel=d.day;
     const cal=v0('.cal');
-    if(cal&&!isDesk()){const dw=P(d.day).getDay();cal.style.setProperty('--cols',lente(dw));cal.querySelectorAll('.day.sel').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');cal.querySelectorAll('.dow span').forEach((x,i)=>x.classList.toggle('on',i===dw));return}
+    if(cal&&!isDesk()){const dw=P(d.day).getDay();document.body.style.setProperty('--cols',lente(dw));cal.querySelectorAll('.day.sel').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');$('dias').querySelectorAll('span').forEach((x,i)=>x.classList.toggle('on',i===dw));$('dias').dataset.h='';ULT='';return}
     render();
   }
 });
 const v0=s=>$('view').querySelector(s);
 document.addEventListener('change',e=>{if(e.target.id==='selDate'&&e.target.value)moverSel(e.target.value)});
-/* Full: el título sigue al mes que tienes en pantalla. Celular: la tira se guarda al bajar y vuelve al subir */
-let SY=0,STK=false;
-addEventListener('scroll',()=>{if(STK)return;STK=true;requestAnimationFrame(()=>{STK=false;const y=scrollY,dy=y-SY;
-  if(Math.abs(dy)>6){document.body.classList.toggle('baja',dy>0&&y>120&&y<document.documentElement.scrollHeight-innerHeight-60);SY=y}
-  document.body.classList.toggle('scrl',y>8);
-  if(S.view==='cal'&&S.cmode==='full'){const el=document.elementsFromPoint(innerWidth*.3,innerHeight*.35).find(x=>x.closest?.('.week'))?.closest('.week');
-    if(el){const d=addD(P(el.dataset.ws),3),t=`${cap(MES[d.getMonth()])} ${d.getFullYear()}`;if($('title').textContent!==t){$('title').textContent=t;S.month=new Date(d.getFullYear(),d.getMonth(),1)}}}})},{passive:true});
+/* Full: el título sigue al mes en pantalla. Lo avisa el navegador (IntersectionObserver); no se mide nada al deslizar */
+let OBM=null;
+function vigilaMes(){
+  OBM?.disconnect();OBM=null;if(S.view!=='cal'||S.cmode!=='full')return;
+  OBM=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){const d=addD(P(e.target.dataset.ws),3),t=`${cap(MES[d.getMonth()])} ${d.getFullYear()}`;if($('title').textContent!==t)$('title').textContent=t;S.month=new Date(d.getFullYear(),d.getMonth(),1)}},{rootMargin:'-34% 0px -65% 0px'});
+  document.querySelectorAll('.cal .week').forEach(w=>OBM.observe(w));
+}
+/* Celular: la tira de zoom se guarda al bajar y vuelve al subir (con margen, para que no parpadee) */
+let SY=0;
+let BAJA=false;
+addEventListener('scroll',()=>{const y=scrollY,dy=y-SY;if(Math.abs(dy)<28)return;SY=y;const b=dy>0&&y>120;if(b!==BAJA){BAJA=b;document.body.classList.toggle('baja',b)}},{passive:true});

@@ -1,5 +1,5 @@
 /* Órbita v4 · ARRANQUE: botones fijos, ventana flotante, atajos y datos en vivo */
-const VERSION='v4.0.1';
+const VERSION='v4.1.0';
 let LISTO=false;
 applyTheme();
 $('btnBuscar').onclick=()=>openCaptura();
@@ -12,8 +12,8 @@ document.addEventListener('pointerdown',e=>{const g=e.target.closest?.('.sidegri
   const mv=ev=>document.documentElement.style.setProperty('--sideW',Math.max(280,Math.min(640,sw-(ev.clientX-sx)))+'px');
   const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);LS.set('sideW',getComputedStyle(document.documentElement).getPropertyValue('--sideW').trim())};
   addEventListener('pointermove',mv);addEventListener('pointerup',up)});
-/* Alto real de la barra: los encabezados pegajosos se acomodan debajo */
-{const f=()=>document.documentElement.style.setProperty('--topH',$('top').offsetHeight+'px');f();new ResizeObserver(f).observe($('top'))}
+/* Compu: alto de la barra para los encabezados pegajosos. En el celular es una medida fija del CSS */
+{const f=()=>{if(isDesk())document.documentElement.style.setProperty('--topH',$('top').offsetHeight+'px');else document.documentElement.style.removeProperty('--topH')};f();addEventListener('resize',f,{passive:true})}
 
 /* Notion: fuerza la sincronización */
 async function traerNotion(b){b.disabled=true;b.classList.add('gira');
@@ -71,12 +71,16 @@ const nstChips=(cur,attr)=>NST.map(o=>`<button class="chip ${o.name===cur?'on':'
 
 setSync('busy');
 agendaPing();
+/* Primero se pinta lo último que se vio (al instante); Firestore lo pone al día en segundo plano */
+{const a=antes('acts');if(Array.isArray(a)&&a.length)ingest(a);
+  const r=antes('rutinas'),l=antes('rutlog'),c=antes('cumples');if(Array.isArray(r)&&!RUTS.length&&r.length){RUTS=r;LOG=l||{};RUT_READY=true}if(Array.isArray(c)&&!CUMS.length)CUMS=c}
 render();
 COL.where('fin','>=',Y(addD(new Date(),-120))).onSnapshot({includeMetadataChanges:true},snap=>{
-  ingest(snap.docs.map(d=>d.data()));LISTO=true;
   setSync(snap.metadata.hasPendingWrites?'busy':snap.metadata.fromCache&&!navigator.onLine?'off':'on');
-  if((LP&&LP.active)||DRAG)return; // no repintar mientras la burbuja está abierta o se arrastra
-  render();
+  /* Avisos que solo confirman la sincronización no traen cambios: no se repinta */
+  if(LISTO&&!snap.docChanges().length)return;
+  LISTO=true;const L=snap.docs.map(d=>d.data());if(!L.length&&snap.metadata.fromCache)return;
+  ingest(L);recuerda('acts',L);pide();
 },err=>{setSync('off');toast('Firestore: '+err.message)});
 POST_COL.orderBy('creado').onSnapshot(q=>{POSTS=q.docs.map(d=>({id:d.id,...d.data()}));refreshPosts()},()=>{});
 NOTES_COL.orderBy('creado').onSnapshot(q=>{NOTES=q.docs.map(d=>({id:d.id,...d.data()}));refreshNotes()},()=>{});

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f0f0ee" id="metaTheme">
+<meta name="theme-color" content="#eceef2" id="metaTheme">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -17,16 +17,16 @@
 /* Tema y luz antes de pintar, para que no parpadee */
 (function(){var g=function(k,d){try{return localStorage.getItem('tracker-'+k)||d}catch(e){return d}},m=g('theme','auto'),l=g('luz','auto'),h=new Date().getHours(),r=document.documentElement.dataset;
 r.theme=m==='dark'||(m==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';
-r.luz=l==='auto'?(h<5?'iris':h<10?'alba':h<16?'oceano':h<19?'ambar':h<22?'aurora':'iris'):l;r.dens=g('dens','normal')})();
+r.luz=l==='auto'?(h<5?'iris':h<10?'alba':h<16?'oceano':h<19?'ambar':h<22?'aurora':'iris'):l;r.dens=g('dens','normal');r.fondo=g('fondo','bruma')})();
 </script>
-<link rel="stylesheet" href="estilos.css?v=4.0.1">
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<link rel="stylesheet" href="estilos.css?v=4.1.0">
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 </head>
 <body>
-<div id="astro" aria-hidden="true"><i class="halo"></i><i class="disco"></i></div>
+<div id="fondo" aria-hidden="true"></div>
 <div id="app">
   <aside id="riel" aria-label="Navegación">
     <i class="orbi" aria-hidden="true"></i>
@@ -49,7 +49,9 @@ r.luz=l==='auto'?(h<5?'iris':h<10?'alba':h<16?'oceano':h<19?'ambar':h<22?'aurora
         <button class="tb" id="btnCfg" aria-label="Ajustes"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><i id="sync" class="sync"></i></button>
       </header>
       <div id="tira"></div>
+      <div id="dias" class="dow" aria-hidden="true"></div>
     </div>
+
     <main id="view"></main>
   </div>
 </div>
@@ -59,16 +61,16 @@ r.luz=l==='auto'?(h<5?'iris':h<10?'alba':h<16?'oceano':h<19?'ambar':h<22?'aurora
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
 <div id="foco" role="dialog" aria-label="Enfoque"></div>
 <div class="toast" id="toast" role="status"></div>
-<script src="categorias.js?v=4.0.1"></script>
-<script src="captura.js?v=4.0.1"></script>
-<script src="nucleo.js?v=4.0.1"></script>
-<script src="vistas.js?v=4.0.1"></script>
-<script src="gestos.js?v=4.0.1"></script>
-<script src="hojas.js?v=4.0.1"></script>
-<script src="rutinas.js?v=4.0.1"></script>
-<script src="propositos.js?v=4.0.1"></script>
-<script src="cumples.js?v=4.0.1"></script>
-<script src="elia.js?v=4.0.1"></script>
-<script src="arranque.js?v=4.0.1"></script>
+<script defer src="categorias.js?v=4.1.0"></script>
+<script defer src="captura.js?v=4.1.0"></script>
+<script defer src="nucleo.js?v=4.1.0"></script>
+<script defer src="vistas.js?v=4.1.0"></script>
+<script defer src="gestos.js?v=4.1.0"></script>
+<script defer src="hojas.js?v=4.1.0"></script>
+<script defer src="rutinas.js?v=4.1.0"></script>
+<script defer src="propositos.js?v=4.1.0"></script>
+<script defer src="cumples.js?v=4.1.0"></script>
+<script defer src="elia.js?v=4.1.0"></script>
+<script defer src="arranque.js?v=4.1.0"></script>
 </body>
 </html>

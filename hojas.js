@@ -70,7 +70,7 @@ function irATarea(id){
   selDia(a.inicio);S.view=S.plan='cal';if(S.cmode==='full')S.cmode='mes';S.hl=id;S.hlScroll=true;render();setTimeout(()=>{S.hl=null;document.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl'))},3200);
 }
 function borrar(id,quieto){
-  const a=RAW.concat(ACTS).find(x=>x.id===id),st=stOf(id).map(x=>({...x}));ACTS=ACTS.filter(x=>x.id!==id);STAGES=STAGES.filter(x=>x.actividadId!==id);render();
+  const a=RAW.concat(ACTS).find(x=>x.id===id),st=stOf(id).map(x=>({...x}));ACTS=ACTS.filter(x=>x.id!==id);RAW=RAW.filter(x=>x.id!==id);STAGES=STAGES.filter(x=>x.actividadId!==id);render();
   COL.doc(id).delete().then(()=>{agendaPing();if(!quieto)toast('Tarea eliminada',()=>saveAct(a,st,null,true))}).catch(e=>toast('Error: '+e.message));
 }
 
@@ -511,7 +511,8 @@ function openSettings(){
   const bloque=(t,i,h,ab)=>`<details class="blq" ${ab?'open':''}><summary>${ic(i)}<span>${t}</span>${ic('right','fl2')}</summary><div class="in">${h}</div></details>`;
   openSheet(`${cabeza('Ajustes')}
     <div class="seg">${[['auto','auto','Auto'],['light','sun','Claro'],['dark','moon','Oscuro']].map(([k,i,t])=>`<button data-th="${k}" class="${THEME===k?'on':''}">${ic(i)} ${t}</button>`).join('')}</div>
-    <span class="flbl">Luz</span><div class="luces">${LUCES.map(([k,n])=>`<button data-luz-set="${k}" class="${LUZ===k?'on':''}"><i class="orbi" data-luz="${k==='auto'?luzHora():k}"></i>${n}</button>`).join('')}</div>
+    <span class="flbl">Color</span><div class="luces">${LUCES.map(([k,n])=>`<button data-luz-set="${k}" class="${LUZ===k?'on':''}"><i class="orbi" data-luz="${k==='auto'?luzHora():k}"></i>${n}</button>`).join('')}</div>
+    <span class="flbl">Fondo</span><div class="seg">${[['bruma','Bruma'],['plano','Plano']].map(([k,n])=>`<button data-fondo-set="${k}" class="${LS.get('fondo','bruma')===k?'on':''}">${n}</button>`).join('')}</div>
     <span class="flbl">Tamaño del texto en el plan</span>${densHTML()}
     ${bloque('Notificaciones','bell',`<p class="note">${estado}</p>${on?`
       <div class="tg"><div>Resumen diario<small>Activas, entregas de hoy y atrasadas</small></div><div class="dhr"><select id="pH">${Array.from({length:17},(_,i)=>i+5).map(h=>`<option value="${h}" ${DEVICE.horaResumen==h?'selected':''}>${h}:00</option>`).join('')}</select><label class="sw"><input type="checkbox" id="pR" ${DEVICE.resumen!==false?'checked':''}><i></i></label></div></div>
@@ -526,6 +527,7 @@ function openSettings(){
     <p class="note cen">Órbita ${esc(VERSION)} · ${RAW.length} tareas · ${SYNC==='off'?'sin conexión':'en línea'}</p>`);
   const s=$('sheet');
   s.querySelectorAll('[data-luz-set]').forEach(b=>b.onclick=()=>{LUZ=b.dataset.luzSet;LS.set('luz',LUZ);applyTheme();s.querySelectorAll('[data-luz-set]').forEach(x=>x.classList.toggle('on',x===b))});
+  s.querySelectorAll('[data-fondo-set]').forEach(b=>b.onclick=()=>{LS.set('fondo',b.dataset.fondoSet);applyTheme();s.querySelectorAll('[data-fondo-set]').forEach(x=>x.classList.toggle('on',x===b))});
   bindDens(s);const kb=s.querySelector('[data-kbd]');if(kb)kb.onclick=openAtajosTeclado;const sy=s.querySelector('[data-sync]');if(sy)sy.onclick=()=>traerNotion(sy);
   s.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{THEME=b.dataset.th;try{localStorage.setItem('tracker-theme',THEME)}catch(e){}applyTheme();s.querySelectorAll('[data-th]').forEach(x=>x.classList.toggle('on',x===b))});
   const pb=s.querySelector('[data-push]');

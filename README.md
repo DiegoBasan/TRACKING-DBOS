@@ -13,11 +13,17 @@ App web instalable (PWA) para ver y mover el día. Respaldo de la versión anter
 Celular: toca el aro = hecha · desliza la fila → hecha, ← mañana · mantén presionada = menú · desliza la pantalla = cambia de día/semana/mes · pellizca = acerca o aleja el tiempo · en Mes, toca un día para ensancharlo y otra vez para abrirlo.
 Compu: `N` nueva · `/` buscar o crear · `1`–`5` zoom · `← →` moverse · `T` hoy · `H P R C` secciones · clic derecho = menú · mantener y arrastrar = mover de día · bordes de una barra = extender.
 
+## Rendimiento (no romper)
+- `render()` no toca la página si el HTML es idéntico; los avisos de datos usan `pide()`, que junta varios en un cuadro.
+- En el celular nada es `sticky`: la barra (con los días de la semana) es `fixed` y de alto fijo.
+- `backdrop-filter` solo en lo que flota (barra, dock, tira, hojas). Las tarjetas usan brillo y transparencia.
+- Al abrir se pinta lo guardado en `tracker-antes-*` y luego llega Firestore.
+
 ## Archivos
 | Archivo | Qué tiene |
 |---|---|
 | `index.html` | Solo el esqueleto. Al publicar cambios, sube `?v=` aquí, `CACHE` en `sw.js` y `VERSION` en `arranque.js` |
-| `estilos.css` | Todo el diseño. Los colores salen de fichas: `data-theme` (claro/oscuro), `data-luz` (luz del astro), `data-dens` (tamaño) |
+| `estilos.css` | Todo el diseño. Los colores salen de fichas: `data-theme` (claro/oscuro), `data-luz` (color), `data-fondo` (bruma/plano), `data-dens` (tamaño) |
 | `nucleo.js` | Íconos, categorías, fechas, Firebase, estado, guardado, notas, post-its, tema |
 | `vistas.js` | Marco, Hoy, Plan, Lista, Cajón y los clics de la app |
 | `gestos.js` | Mantener presionado, deslizar, pellizcar, arrastrar, teclado |
