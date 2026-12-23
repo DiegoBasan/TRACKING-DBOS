@@ -29,7 +29,7 @@ self.addEventListener('notificationclick', e => {
   }));
 });
 
-const CACHE = 'orbita-v4.0.0';
+const CACHE = 'orbita-v4.0.1';
 const SHELL = ['./', 'index.html', 'estilos.css', 'categorias.js', 'captura.js', 'nucleo.js', 'vistas.js', 'gestos.js', 'hojas.js', 'rutinas.js', 'propositos.js', 'cumples.js', 'elia.js', 'arranque.js',
   'manifest.webmanifest', 'fuentes/geist.woff2', 'fuentes/geist-mono.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 

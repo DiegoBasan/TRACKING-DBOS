@@ -1,5 +1,5 @@
 /* Órbita v4 · ARRANQUE: botones fijos, ventana flotante, atajos y datos en vivo */
-const VERSION='v4.0.0';
+const VERSION='v4.0.1';
 let LISTO=false;
 applyTheme();
 $('btnBuscar').onclick=()=>openCaptura();
