@@ -12,7 +12,7 @@ const ps=(que,...a)=>{const o=['-NoProfile','-ExecutionPolicy','Bypass','-File',
 const lista=()=>JSON.parse(ps('lista')),foto=n=>ps('foto',path.join(out,n+'.png'));
 let proc,nav,pg;
 async function abre(){
-  proc=spawn(exe,['--url=http://localhost:8123/','--datos='+datos],{env:{...process.env,WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port=9333'}});const t0=Date.now();
+  proc=spawn(exe,['--url=http://localhost:8123/','--puerto=9333','--datos='+datos]);const t0=Date.now();
   for(let i=0;i<60;i++){try{nav=await chromium.connectOverCDP('http://127.0.0.1:9333');break}catch(e){await dt(500)}}
   for(let i=0;i<40&&!pg;i++){pg=nav?.contexts()[0]?.pages().find(p=>p.url().startsWith('http://localhost:8123'));await dt(300)}
   if(!pg)throw new Error('la app no abrió');pg.on('pageerror',e=>ok('error JS',false,e.message));await pg.waitForFunction(()=>typeof POSTS!=='undefined'&&POSTS.length>0);return Date.now()-t0}

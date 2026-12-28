@@ -57,7 +57,7 @@ namespace Tracker
     static class Programa
     {
         public const string Nube = "https://diegobasan.github.io/TRACKING-DBOS/";
-        public static string Url = Nube;
+        public static string Url = Nube, Extra = "";
         static Mutex unico;
         public static EventWaitHandle Aviso;
 
@@ -73,6 +73,7 @@ namespace Tracker
             {
                 // Solo para pruebas: otra página (nada más en esta misma compu) y otra carpeta de datos
                 if (a.StartsWith("--url=") && Uri.TryCreate(a.Substring(6), UriKind.Absolute, out var u) && u.IsLoopback) { Url = u.ToString(); sufijo = ".prueba"; }
+                if (sufijo != "" && a.StartsWith("--puerto=") && int.TryParse(a.Substring(9), out var n)) Extra = " --remote-debugging-port=" + n;
                 if (a.StartsWith("--datos=")) Memoria.Carpeta = a.Substring(8);
             }
             unico = new Mutex(true, "Tracker.DBOS" + sufijo, out var primero);
@@ -140,7 +141,7 @@ namespace Tracker
             try
             {
                 // Escondida junto al reloj debe seguir recibiendo cambios a tiempo
-                var op = new CoreWebView2EnvironmentOptions("--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --autoplay-policy=no-user-gesture-required") { Language = "es-MX" };
+                var op = new CoreWebView2EnvironmentOptions("--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --autoplay-policy=no-user-gesture-required" + Programa.Extra) { Language = "es-MX" };
                 env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Memoria.Carpeta, "web"), op);
                 await web.EnsureCoreWebView2Async(env);
                 Ajusta(web.CoreWebView2);

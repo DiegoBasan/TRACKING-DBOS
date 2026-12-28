@@ -490,6 +490,7 @@ html[data-estilo=corp] #fondo{background:var(--bg)}
 html[data-estilo=corp] :is(#top,#dock,#tira,#selBar,.sheet,.lpb){backdrop-filter:none;-webkit-backdrop-filter:none}
 html[data-estilo=corp] :is(.tit h1,.dtit h2){letter-spacing:-.02em}
 html[data-estilo=corp] .orbi{background:var(--ac);box-shadow:none;border-radius:7px}
+html[data-estilo=corp] #riel>.orbi{background:var(--ac) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23fff' stroke-width='3.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 16.6l5 5L23.4 11'/%3E%3C/svg%3E")}
 /* Acento solo donde se actúa o se está */
 html[data-estilo=corp] :is(.mas,.big:not(.ghost),.lleno,.nadd,.cok,.nin .ok,.ckb.ok,.rops .lleno,.day.tod .n,.mcd.rs span,.mcd.re span,.rwd.sel .mr b,.debtn.on){background:var(--pri);color:var(--prit)}
 html[data-estilo=corp] .mas{border-radius:10px}
