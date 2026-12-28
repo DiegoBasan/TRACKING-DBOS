@@ -256,13 +256,15 @@ namespace Tracker
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             Recuerda();
-            if (!salir && e.CloseReason == CloseReason.UserClosing)
+            if (e.CloseReason == CloseReason.WindowsShutDown) Flotante.Saliendo = salir = true;
+            if (!salir)
             {
                 e.Cancel = true; Hide();
                 if (!File.Exists(Path.Combine(Memoria.Carpeta, "avisado"))) { try { File.WriteAllText(Path.Combine(Memoria.Carpeta, "avisado"), ""); } catch { } icono.ShowBalloonTip(5000, "El tracker sigue aquí", "Tus post-its y atajos siguen activos. Para cerrarlo del todo: clic derecho en este icono, Salir.", ToolTipIcon.None); }
             }
             base.OnFormClosing(e);
         }
+        protected override void OnFormClosed(FormClosedEventArgs e) { base.OnFormClosed(e); icono.Visible = false; if (e.CloseReason == CloseReason.WindowsShutDown) Application.Exit(); }
         void Salir()
         {
             salir = true; Flotante.Saliendo = true; Recuerda(); foreach (var f in flot.Values.ToList()) f.Guarda();
@@ -338,7 +340,7 @@ namespace Tracker
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             // Alt+F4 o el botón la quitan del escritorio; recargar o salir la dejan apuntada para volver a abrirla
-            if (!PorRecarga && e.CloseReason != CloseReason.ApplicationExitCall && !p.IsDisposed && !Saliendo) Guarda(false);
+            if (!PorRecarga && e.CloseReason != CloseReason.ApplicationExitCall && e.CloseReason != CloseReason.WindowsShutDown && !p.IsDisposed && !Saliendo) Guarda(false);
             base.OnFormClosing(e);
         }
         public static bool Saliendo;
