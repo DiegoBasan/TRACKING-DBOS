@@ -1,0 +1,10 @@
+total 1765
+drwxr-xr-x 1 runneradmin 197121      0 Dec 28 13:18 .
+drwxr-xr-x 1 runneradmin 197121      0 Dec 28 13:18 ..
+-rwxr-xr-x 1 runneradmin 197121 603712 Nov 10  2024 Microsoft.Web.WebView2.Core.dll
+-rwxr-xr-x 1 runneradmin 197121  38488 Nov 10  2024 Microsoft.Web.WebView2.WinForms.dll
+-rwxr-xr-x 1 runneradmin 197121  83008 Nov 10  2024 Microsoft.Web.WebView2.Wpf.dll
+-rwxr-xr-x 1 runneradmin 197121 895488 Dec 28 13:18 Tracker.exe
+-rw-r--r-- 1 runneradmin 197121    174 Dec 28 13:18 Tracker.exe.config
+-rwxr-xr-x 1 runneradmin 197121 165968 Nov 10  2024 WebView2Loader.dll
+drwxr-xr-x 1 runneradmin 197121      0 Dec 28 13:18 runtimes

@@ -1,0 +1,25 @@
+bien  abre "8638 ms"
+bien  5 flotantes a la vez [{"h":66154,"t":"Tracker","x":1396,"y":14,"w":270,"a":420,"barra":false,"encima":true},{"h":66138,"t":"Tracker","x":1686,"y":674,"w":220,"a":200,"barra":false,"encima":true},{"h":66122,"t":"Tracker","x":1686,"y":454,"w":220,"a":200,"barra":false,"encima":true},{"h":66106,"t":"Tracker","x":1686,"y":234,"w":220,"a":200,"barra":false,"encima":true},{"h":66088,"t":"Tracker","x":1686,"y":14,"w":220,"a":200,"barra":false,"encima":true},{"h":262322,"t":"Tracker","x":320,"y":106,"w":1280,"a":820,"barra":true,"encima":false}]
+bien  ninguna lleva barra 
+bien  estilos dentro 
+bien  cerrar la principal deja las flotantes 5
+blancos: page about:blank | page about:blank | page about:blank | page about:blank | page about:blank | page http://localhost:8123/
+bien  la página sigue corriendo escondida 
+bien  se mueve arrastrando [1686,14,1186,164]
+bien  se estira de la esquina [220,200,320,260]
+bien  se escribe y se guarda "Lista del súper\n- Leche\n- Pan\n- Café\n- Huevos"
+bien  recibe cambios escondida 
+bien  Ctrl+Alt+N crea post-it 
+bien  y queda listo para escribir "Nota nueva"
+bien  Ctrl+Alt+T guarda la tarea 
+bien  la captura se cierra sola 
+bien  Ctrl+Alt+H esconde todo 
+bien  y lo regresa 6
+bien  enfoque corre 
+bien  quitar del escritorio no borra la nota 
+memoria total con 5 flotantes: 180 MB
+· página cerrada para playwright
+· navegador desconectado
+bien  al reabrir vuelven en su lugar [["1186,164,320,260","1396,14,270,420","1686,14,220,200","1686,234,220,200","1686,674,220,200"],["1186,164,320,260","1396,14,270,420","1686,234,220,200","1686,674,220,200"]]
+bien  una sola copia 
+FALLAS 0
