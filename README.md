@@ -137,3 +137,16 @@ Las tareas de **trabajo** se cambian directo en el Task Tracker de Notion (si su
 por la Entrada solo se manejan sus **avances**. Las de **Elia** solo se crean.
 
 Prueba sin internet: `node worker/test/entrada.test.mjs`
+
+## App de Windows (`windows/`)
+
+`Tracker.exe` es un solo archivo portátil (C# + WebView2, .NET Framework 4.8 que ya trae Windows). Abre esta misma página, así que los cambios de la web le llegan solos; el exe solo se vuelve a compilar si cambia `windows/`.
+
+- **Flotantes sin barra**, las que quieras: post-its, Mi día, Enfoque y captura rápida. `escritorio.js` las abre con `window.open('about:blank', clave)` y `Tracker.cs` las convierte en ventanas sin marco. Comparten los datos de la principal, no abren otra conexión a Firebase.
+- Atajos globales: `Ctrl+Alt+N` post-it, `Ctrl+Alt+T` tarea, `Ctrl+Alt+D` Mi día, `Ctrl+Alt+H` esconder o mostrar.
+- Para agregar otra flotante: una función como `flotaDia()` en `escritorio.js` (`html`, `monta`, `pinta`). No hace falta tocar el exe.
+- `.github/workflows/windows.yml` compila, prueba con mouse y teclado reales y datos inventados (`windows/prueba.mjs`), y publica el exe en Releases. Al cambiar el exe, sube `<Version>` en `Tracker.csproj`.
+
+## Estilos
+
+`data-estilo` = `corp` (por defecto: plano, sólido, `--rk` controla qué tan redondas son las esquinas) o `vidrio`. Se cambia en Ajustes → Estilo.
