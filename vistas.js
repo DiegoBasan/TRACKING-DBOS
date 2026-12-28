@@ -101,9 +101,11 @@ const pon=(e,h)=>{if(e.dataset.h!==h){e.innerHTML=h;e.dataset.h=h}};
 /* Repintado: si el resultado es idéntico al que ya está en pantalla no se toca nada.
    pide() junta varios avisos de datos en un solo repintado por cuadro */
 let ULT='',PID=0;
-function pide(){if(PID)return;PID=requestAnimationFrame(()=>{PID=0;if((LP&&LP.active)||DRAG||DSL?.on)return void setTimeout(pide,400);render()})}
+function pide(){if(PID)return;const f=()=>{PID=0;if((LP&&LP.active)||DRAG||DSL?.on)return void setTimeout(pide,400);render()};
+  /* Escondida en la bandeja no hay cuadros de pantalla: se usa un temporizador para que las flotantes sigan al día */
+  if(document.hidden){PID=-1;setTimeout(()=>{if(PID===-1)f()},60)}else PID=requestAnimationFrame(f)}
 function render(){
-  if(PID){cancelAnimationFrame(PID);PID=0}
+  if(PID){if(PID>0)cancelAnimationFrame(PID);PID=0}
   const nv=$('nIn')?.value||'',nf=document.activeElement?.id==='nIn',fq=document.activeElement?.id==='q';
   const html=S.view==='hoy'?hoyView():S.view==='cal'?planView():S.view==='list'?listView():S.view==='caj'?cajonView():
     S.view==='rut'?(typeof routinesView==='function'?routinesView():''):(typeof propositosView==='function'?propositosView():'');

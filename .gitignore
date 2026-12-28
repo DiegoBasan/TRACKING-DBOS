@@ -1,2 +1,6 @@
 node_modules/
 functions/.env
+windows/bin/
+windows/obj/
+salida/
+capturas/

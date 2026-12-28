@@ -22,6 +22,14 @@ const cabeza=(t,der='',ico='x')=>`<div class="shead"><button class="rnd" data-cl
    ========================================================= */
 const norm2=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
 let recMic=null;
+const cuandoTxt=r=>(relDia(r.inicio)||sh(r.inicio)).toLowerCase()+(r.hora?' '+hhmm(r.hora):'');
+/* Guarda lo que entendió parseRapido en Mías, Notion o Elia */
+async function crearRapida(r,dest){
+  LS.set('dest',dest);const cu=cuandoTxt(r);
+  if(dest==='notion'){const j=await(await fetch(FN+'notion-crear',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({titulo:r.titulo,inicio:r.inicio,fin:r.fin,hora:r.hora,horaFin:r.horaFin,status:'HOY',notas:''})})).json();if(!j.ok)throw new Error(j.error);toast(`En Notion para ${cu}`)}
+  else if(dest==='elia'){await eliaCrearEvento({title:r.titulo,type:'plan',date:r.inicio,endDate:r.fin,allDay:!r.hora,time:r.hora,endTime:r.horaFin,repeat:'no',place:'',note:'',remind:['7d','1d','0d','1h']});toast(`En Nuestros Planes para ${cu}`)}
+  else{const id='A'+Date.now().toString(36).toUpperCase();const o=Object.fromEntries(FIELDS.map(k=>[k,'']));saveAct({...o,id,titulo:r.titulo,inicio:r.inicio,fin:r.fin,estado:'Pendiente',tipo:'simple',hora:r.hora,horaFin:r.horaFin,alarma:r.alarma},[],null,true);toast(`Agregada para ${cu}`,()=>borrar(id,true))}
+}
 function openCaptura(dia,preDest){
   const ELIA_OK=typeof eliaListo==='function'&&eliaListo();
   let dest=preDest||LS.get('dest','mine');if(dest==='elia'&&!ELIA_OK)dest='mine';let manual=!!preDest;
@@ -45,14 +53,8 @@ function openCaptura(dia,preDest){
     $('cRes').innerHTML=res.map(({a})=>`<button data-qid="${esc(a.id)}" class="${hecha(a)?'x':''}" style="--c:${colorOf(a)}"><i></i><span>${esc(a.titulo)}</span><small>${relDia(a.inicio)||sh(a.inicio)}</small></button>`).join('');
   };
   const guarda=async()=>{
-    const r=lee();if(!r.titulo){inp.focus();return}LS.set('dest',dest);const b=$('cOk');b.disabled=true;
-    const cu=(relDia(r.inicio)||sh(r.inicio)).toLowerCase()+(r.hora?' '+hhmm(r.hora):'');
-    try{
-      if(dest==='notion'){const j=await(await fetch(FN+'notion-crear',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({titulo:r.titulo,inicio:r.inicio,fin:r.fin,hora:r.hora,horaFin:r.horaFin,status:'HOY',notas:''})})).json();if(!j.ok)throw new Error(j.error);toast(`En Notion para ${cu}`)}
-      else if(dest==='elia'){await eliaCrearEvento({title:r.titulo,type:'plan',date:r.inicio,endDate:r.fin,allDay:!r.hora,time:r.hora,endTime:r.horaFin,repeat:'no',place:'',note:'',remind:['7d','1d','0d','1h']});toast(`En Nuestros Planes para ${cu}`)}
-      else{const id='A'+Date.now().toString(36).toUpperCase();const o=Object.fromEntries(FIELDS.map(k=>[k,'']));saveAct({...o,id,titulo:r.titulo,inicio:r.inicio,fin:r.fin,estado:'Pendiente',tipo:'simple',hora:r.hora,horaFin:r.horaFin,alarma:r.alarma},[],null,true);toast(`Agregada para ${cu}`,()=>borrar(id,true))}
-      closeSheet();
-    }catch(e){b.disabled=false;toast('No se pudo: '+e.message)}
+    const r=lee();if(!r.titulo){inp.focus();return}const b=$('cOk');b.disabled=true;
+    try{await crearRapida(r,dest);closeSheet()}catch(e){b.disabled=false;toast('No se pudo: '+e.message)}
   };
   inp.oninput=pinta;inp.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();guarda()}};
   $('cOk').onclick=guarda;
@@ -109,14 +111,15 @@ function openFoco(id){
   f.innerHTML=`<button class="rnd" data-fx aria-label="Salir">${ic('x')}</button><div class="fdisco"><svg viewBox="0 0 200 200"><circle class="a" cx="100" cy="100" r="92"/><circle class="p" cx="100" cy="100" r="92" pathLength="100"/></svg><i></i><b id="fT0"></b></div><h2>${esc(a.titulo)}</h2><div class="mseg" id="fMin">${[15,25,50].map(m=>`<button data-m="${m}">${m} min</button>`).join('')}</div><div class="abot"><button class="vidrio" data-fok>${ic('check')} Ya quedó</button><button class="lleno" data-fgo></button></div>`;
   const q=s=>f.querySelector(s),pin=()=>{
     if(FOC.fin){FOC.resta=Math.max(0,Math.round((FOC.fin-Date.now())/1000));if(!FOC.resta){FOC.fin=0;clearInterval(FOC.t);navigator.vibrate?.([200,100,200]);toast('Tiempo. Buen trabajo.');try{if(Notification.permission==='granted'&&document.hidden)getReg().then(r=>r.showNotification('Terminó tu enfoque',{body:a.titulo,icon:'icons/icon-192.png'}))}catch(e){}FOC.resta=FOC.min*60}}
-    $('fT0').textContent=`${Math.floor(FOC.resta/60)}:${String(FOC.resta%60).padStart(2,'0')}`;f.style.setProperty('--v',100-FOC.resta/(FOC.min*60)*100);
+    $('fT0').textContent=`${Math.floor(FOC.resta/60)}:${String(FOC.resta%60).padStart(2,'0')}`;f.style.setProperty('--v',100-FOC.resta/(FOC.min*60)*100);if(ESCR)setTimeout(flotaSync,0);
     q('[data-fgo]').textContent=FOC.fin?'Pausar':FOC.resta<FOC.min*60?'Seguir':'Empezar';f.classList.toggle('corre',!!FOC.fin);q('#fMin').hidden=!!FOC.fin;q('#fMin').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.m===FOC.min))};
   q('[data-fx]').onclick=cerrarFoco;q('[data-fok]').onclick=()=>{cerrarFoco();if(!hecha(a))setState(ACTS.find(x=>x.id===id),'Completada')};
   q('[data-fgo]').onclick=()=>{clearInterval(FOC.t);if(FOC.fin){FOC.fin=0}else{FOC.fin=Date.now()+FOC.resta*1000;FOC.t=setInterval(pin,500);const x=ACTS.find(y=>y.id===id);if(x&&status(x)==='Pendiente'&&!isTrk(x)&&x.fuente!=='elia')saveAct({...x,estado:'En curso'},[],null,true)}pin()};
   q('#fMin').onclick=e=>{const m=+e.target.dataset?.m;if(m){FOC.min=m;FOC.resta=m*60;LS.set('foco',m);pin()}};
+  if(ESCR){const b=document.createElement('button');b.className='tb tx ffl';b.innerHTML=ic('ext')+' Flotar';b.onclick=flotaFoco;f.append(b)}
   pin();f.classList.add('show');
 }
-function cerrarFoco(){if(FOC)clearInterval(FOC.t);FOC=null;$('foco').classList.remove('show','corre')}
+function cerrarFoco(){if(FOC)clearInterval(FOC.t);FOC=null;if(ESCR&&VENT.has('foco'))aHost('cerrar',{k:'foco'});$('foco').classList.remove('show','corre')}
 
 /* =========================================================
    VISTA Y FILTROS
@@ -511,8 +514,9 @@ function openSettings(){
   const bloque=(t,i,h,ab)=>`<details class="blq" ${ab?'open':''}><summary>${ic(i)}<span>${t}</span>${ic('right','fl2')}</summary><div class="in">${h}</div></details>`;
   openSheet(`${cabeza('Ajustes')}
     <div class="seg">${[['auto','auto','Auto'],['light','sun','Claro'],['dark','moon','Oscuro']].map(([k,i,t])=>`<button data-th="${k}" class="${THEME===k?'on':''}">${ic(i)} ${t}</button>`).join('')}</div>
+    <span class="flbl">Estilo</span><div class="ops">${[['corp','Corporativo','Plano, sólido y sobrio'],['vidrio','Vidrio','Translúcido, con color de fondo']].map(([k,n,d])=>`<button data-estilo-set="${k}" class="${LS.get('estilo','corp')===k?'on':''}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>
     <span class="flbl">Color</span><div class="luces">${LUCES.map(([k,n])=>`<button data-luz-set="${k}" class="${LUZ===k?'on':''}"><i class="orbi" data-luz="${k==='auto'?luzHora():k}"></i>${n}</button>`).join('')}</div>
-    <span class="flbl">Fondo</span><div class="seg">${[['bruma','Bruma'],['plano','Plano']].map(([k,n])=>`<button data-fondo-set="${k}" class="${LS.get('fondo','bruma')===k?'on':''}">${n}</button>`).join('')}</div>
+    <div data-solo-vidrio ${LS.get('estilo','corp')==='corp'?'hidden':''}><span class="flbl">Fondo</span><div class="seg">${[['bruma','Bruma'],['plano','Plano']].map(([k,n])=>`<button data-fondo-set="${k}" class="${LS.get('fondo','bruma')===k?'on':''}">${n}</button>`).join('')}</div></div>
     <span class="flbl">Tamaño del texto en el plan</span>${densHTML()}
     ${bloque('Notificaciones','bell',`<p class="note">${estado}</p>${on?`
       <div class="tg"><div>Resumen diario<small>Activas, entregas de hoy y atrasadas</small></div><div class="dhr"><select id="pH">${Array.from({length:17},(_,i)=>i+5).map(h=>`<option value="${h}" ${DEVICE.horaResumen==h?'selected':''}>${h}:00</option>`).join('')}</select><label class="sw"><input type="checkbox" id="pR" ${DEVICE.resumen!==false?'checked':''}><i></i></label></div></div>
@@ -523,11 +527,14 @@ function openSettings(){
     ${bloque('Gemini: notas a tareas','sparkle',`<label class="f"><span>API key</span><input id="gK" type="password" value="${esc(GEM.key)}" placeholder="AIza…" autocapitalize="off" autocorrect="off"></label><label class="f"><span>Modelo</span><input id="gM" value="${esc(GEM.model)}" autocapitalize="off" autocorrect="off"></label><p class="note">Se guarda solo en este dispositivo. Se consigue en aistudio.google.com → Get API key.</p>`)}
     ${bloque('Atajos de iPhone','phone','<div id="atBox"></div>')}
     <button class="big ghost" id="btnRegalos">${ic('gift')} Ideas de regalo</button>
+    ${ESCR?`<div class="card" style="margin:12px 0;padding:4px 16px"><div class="tg" style="border:0"><div>Abrir al encender la compu<small>Se queda junto al reloj</small></div><label class="sw"><input type="checkbox" data-ini ${ESC_INFO.inicio?'checked':''}><i></i></label></div></div>`:isDesk()?`<a class="big ghost" style="text-decoration:none" href="https://github.com/DiegoBasan/TRACKING-DBOS/releases/latest/download/Tracker.exe">${ic('ext')} App para Windows</a>`:''}
     ${isDesk()?`<button class="big ghost" data-kbd>Atajos de teclado</button>`:`<button class="big ghost" data-sync>${ic('refresh')} Traer cambios de Notion</button>`}
     <p class="note cen">Órbita ${esc(VERSION)} · ${RAW.length} tareas · ${SYNC==='off'?'sin conexión':'en línea'}</p>`);
   const s=$('sheet');
-  s.querySelectorAll('[data-luz-set]').forEach(b=>b.onclick=()=>{LUZ=b.dataset.luzSet;LS.set('luz',LUZ);applyTheme();s.querySelectorAll('[data-luz-set]').forEach(x=>x.classList.toggle('on',x===b))});
+  s.querySelectorAll('[data-luz-set]').forEach(b=>b.onclick=()=>{LUZ=b.dataset.luzSet;LS.set('luz2',LUZ);applyTheme();s.querySelectorAll('[data-luz-set]').forEach(x=>x.classList.toggle('on',x===b))});
+  s.querySelectorAll('[data-estilo-set]').forEach(b=>b.onclick=()=>{const k=b.dataset.estiloSet;LS.set('estilo',k);applyTheme();s.querySelectorAll('[data-estilo-set]').forEach(x=>x.classList.toggle('on',x===b));s.querySelector('[data-solo-vidrio]').hidden=k==='corp';dispatchEvent(new Event('resize'))});
   s.querySelectorAll('[data-fondo-set]').forEach(b=>b.onclick=()=>{LS.set('fondo',b.dataset.fondoSet);applyTheme();s.querySelectorAll('[data-fondo-set]').forEach(x=>x.classList.toggle('on',x===b))});
+  const ini=s.querySelector('[data-ini]');if(ini)ini.onchange=()=>{ESC_INFO.inicio=ini.checked;aHost('inicio',{on:ini.checked})};
   bindDens(s);const kb=s.querySelector('[data-kbd]');if(kb)kb.onclick=openAtajosTeclado;const sy=s.querySelector('[data-sync]');if(sy)sy.onclick=()=>traerNotion(sy);
   s.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{THEME=b.dataset.th;try{localStorage.setItem('tracker-theme',THEME)}catch(e){}applyTheme();s.querySelectorAll('[data-th]').forEach(x=>x.classList.toggle('on',x===b))});
   const pb=s.querySelector('[data-push]');

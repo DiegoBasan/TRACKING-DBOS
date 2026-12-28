@@ -1,5 +1,5 @@
 /* Órbita v4 · ARRANQUE: botones fijos, ventana flotante, atajos y datos en vivo */
-const VERSION='v4.1.0';
+const VERSION='v5.0.0';
 let LISTO=false;
 applyTheme();
 $('btnBuscar').onclick=()=>openCaptura();
@@ -24,7 +24,8 @@ $('btnRefresh').onclick=()=>traerNotion($('btnRefresh'));
 /* Ventana flotante de hoy (Chrome/Edge en la compu) */
 
 const pipList=()=>enDia(TODAY).filter(a=>!hecha(a)).sort(byDia);
-function pipRender(){if(!PIP_W)return;const d=PIP_W.document,L=pipList(),h=L.map(a=>`<div class="pf ${barCls(a)}" data-id="${esc(a.id)}" style="--c:${colorOf(a)}"><span data-g title="Arrastra para ordenar">${ic('grip')}</span>${ic(iconOf(a),'ii')}<span class="tx">${a.hora?`<b class="bh">${hhmm(a.hora)}</b>`:''}${esc(a.titulo)}${mdots(a)}</span><button data-pok="${esc(a.id)}" class="okb" style="--v:${prog(a).pct}" aria-label="Terminar">${CHK}</button></div>`).join('')||'<p class="empty">Nada pendiente hoy</p>';
+function pipRender(){if(PIP_W)pipPinta(PIP_W.document);if(ESCR)flotaSync()}
+function pipPinta(d){const L=pipList(),h=L.map(a=>`<div class="pf ${barCls(a)}" data-id="${esc(a.id)}" style="--c:${colorOf(a)}"><span data-g title="Arrastra para ordenar">${ic('grip')}</span>${ic(iconOf(a),'ii')}<span class="tx">${a.hora?`<b class="bh">${hhmm(a.hora)}</b>`:''}${esc(a.titulo)}${mdots(a)}</span><button data-pok="${esc(a.id)}" class="okb" style="--v:${prog(a).pct}" aria-label="Terminar">${CHK}</button></div>`).join('')||'<p class="empty">Nada pendiente hoy</p>';
   const b=d.getElementById('pipBody');if(b&&b.dataset.h!==h){b.innerHTML=h;b.dataset.h=h}d.getElementById('pipN').textContent=L.length||''}
 function applyOrden(ids){const b=db.batch();ids.forEach((id,k)=>{const a=ACTS.find(x=>x.id===id);if(a){a.orden=(k+1)*10;b.set(COL.doc(id),{orden:a.orden},{merge:true})}});
   b.commit().catch(e=>toast('Error: '+e.message));render();pipRender()}
@@ -37,6 +38,7 @@ function pipDrag(w){const body=w.document.body;let D=null;
   const up=()=>{if(!D)return;const row=D.row;D=null;row.style.opacity='';const ids=[...body.querySelectorAll('#pipBody [data-id]')].map(x=>x.dataset.id);applyOrden(ids)};
   body.addEventListener('pointerup',up);body.addEventListener('pointercancel',up)}
 async function pipHoy(){
+  if(ESCR)return flotaDia();
   if(PIP_W){PIP_W.close();PIP_W=null;return}
   if(!('documentPictureInPicture' in window)){toast('Tu navegador no tiene ventana flotante (usa Chrome o Edge en la compu)');return}
   const w=await documentPictureInPicture.requestWindow({width:250,height:420});
@@ -46,7 +48,7 @@ async function pipHoy(){
   w.document.body.addEventListener('click',e=>{const b=e.target.closest('[data-pok]');if(b)terminar(b.dataset.pok)});
   pipDrag(w);PIP_W=w;pipRender();w.addEventListener('pagehide',()=>{PIP_W=null});
 }
-$('btnPip').onclick=pipHoy;if(!('documentPictureInPicture' in window))$('btnPip').hidden=true;
+$('btnPip').onclick=pipHoy;if(!ESCR&&!('documentPictureInPicture' in window))$('btnPip').hidden=true;
 /* El minuto avanza: la órbita, "ahora" y lo que sigue se actualizan solos */
 setInterval(()=>{pipRender();if(S.view==='hoy'&&!document.hidden&&!(LP||DSL||DRAG)&&!document.activeElement?.closest?.('#view input,#view textarea'))render()},60000);
 
@@ -71,6 +73,7 @@ const nstChips=(cur,attr)=>NST.map(o=>`<button class="chip ${o.name===cur?'on':'
 
 setSync('busy');
 agendaPing();
+aHost('lista');
 /* Primero se pinta lo último que se vio (al instante); Firestore lo pone al día en segundo plano */
 {const a=antes('acts');if(Array.isArray(a)&&a.length)ingest(a);
   const r=antes('rutinas'),l=antes('rutlog'),c=antes('cumples');if(Array.isArray(r)&&!RUTS.length&&r.length){RUTS=r;LOG=l||{};RUT_READY=true}if(Array.isArray(c)&&!CUMS.length)CUMS=c}

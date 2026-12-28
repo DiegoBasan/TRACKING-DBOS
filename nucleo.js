@@ -339,16 +339,17 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Y(new Dat
    APARIENCIA: claro/oscuro + luz del astro
    ========================================================= */
 let PIP_W=null; // ventana flotante (arranque.js)
-let THEME=LS.get('theme','auto'),LUZ=LS.get('luz','auto');
-const LUCES=[['auto','Según la hora'],['aurora','Aurora'],['alba','Alba'],['oceano','Océano'],['ambar','Ámbar'],['iris','Iris'],['luna','Luna']];
+let THEME=LS.get('theme','auto'),LUZ=LS.get('luz2','marino');
+const LUCES=[['marino','Marino'],['auto','Según la hora'],['aurora','Aurora'],['alba','Alba'],['oceano','Océano'],['ambar','Ámbar'],['iris','Iris'],['luna','Luna']];
 const luzHora=(h=new Date().getHours())=>h<5?'iris':h<10?'alba':h<16?'oceano':h<19?'ambar':h<22?'aurora':'iris';
 const mq=matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(){
   const dark=THEME==='dark'||(THEME==='auto'&&mq.matches),r=document.documentElement;
   r.dataset.theme=dark?'dark':'light';r.dataset.luz=LUZ==='auto'?luzHora():LUZ;
-  r.dataset.dens=LS.get('dens','normal');r.dataset.fondo=LS.get('fondo','bruma');
-  $('metaTheme').setAttribute('content',dark?'#0c0e13':'#eceef2');
+  r.dataset.estilo=LS.get('estilo','corp');r.dataset.dens=LS.get('dens','normal');r.dataset.fondo=LS.get('fondo','bruma');
+  $('metaTheme').setAttribute('content',getComputedStyle(r).getPropertyValue(r.dataset.estilo==='corp'?'--card':'--bg').trim()||'#fff');
   if(PIP_W){PIP_W.document.documentElement.dataset.theme=r.dataset.theme;PIP_W.document.documentElement.dataset.luz=r.dataset.luz}
+  if(typeof flotaTema==='function')flotaTema();
 }
 mq.addEventListener?.('change',applyTheme);setInterval(applyTheme,10*60e3);
 
@@ -371,7 +372,7 @@ function notesCard(){
 const POST_COL=ROOT.collection('postits'),POST_COLORS=['#fde68a','#bbf7d0','#bfdbfe','#fbcfe8','#fed7aa'];
 let POSTS=[],POST_FOCUS=null;
 const MIC_SVG='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
-function postsHTML(){return POSTS.length?POSTS.map((p,i)=>{const rec=PREC&&PREC.id===p.id;return`<div class="post" data-pid="${esc(p.id)}" style="--pc:${p.color||POST_COLORS[0]};transform:rotate(${i%2?'.7':'-.6'}deg)"><textarea data-ptxt="${esc(p.id)}" placeholder="Escribe…">${esc(p.texto||'')}</textarea>${p.audio?`<div class="paud"><audio controls preload="none" src="${p.audio}"></audio>${p.transcripcion?`<small>${esc(p.transcripcion)}</small>`:''}</div>`:''}<div class="pbar"><button data-prec="${esc(p.id)}" class="pmic ${rec?'rec':''}" title="${rec?'Detener':'Nota de voz'}">${rec?'■':MIC_SVG}</button><button data-pcol="${esc(p.id)}" class="pcol" title="Cambiar color"></button><button data-pdel="${esc(p.id)}" title="Borrar">${ic('x')}</button></div></div>`}).join(''):'<div class="empty" style="padding:8px 0">Sin post-its</div>'}
+function postsHTML(){return POSTS.length?POSTS.map((p,i)=>{const rec=PREC&&PREC.id===p.id;return`<div class="post" data-pid="${esc(p.id)}" style="--pc:${p.color||POST_COLORS[0]};transform:rotate(${i%2?'.7':'-.6'}deg)"><textarea data-ptxt="${esc(p.id)}" placeholder="Escribe…">${esc(p.texto||'')}</textarea>${p.audio?`<div class="paud"><audio controls preload="none" src="${p.audio}"></audio>${p.transcripcion?`<small>${esc(p.transcripcion)}</small>`:''}</div>`:''}<div class="pbar">${ESCR?`<button data-pflo="${esc(p.id)}" title="Poner en el escritorio">${ic('ext')}</button>`:''}<button data-prec="${esc(p.id)}" class="pmic ${rec?'rec':''}" title="${rec?'Detener':'Nota de voz'}">${rec?'■':MIC_SVG}</button><button data-pcol="${esc(p.id)}" class="pcol" title="Cambiar color"></button><button data-pdel="${esc(p.id)}" title="Borrar">${ic('x')}</button></div></div>`}).join(''):'<div class="empty" style="padding:8px 0">Sin post-its</div>'}
 /* Nota de voz: graba audio (se guarda en la tarjeta) y, si el navegador lo soporta, transcribe mientras grabas */
 let PREC=null;
 function toggleRec(id){
@@ -399,7 +400,7 @@ function toggleRec(id){
   }).catch(()=>toast('Sin permiso de micrófono'));
 }
 function postitsCard(){return`<div class="card notes" id="postCard"><h2>Post-its</h2><div id="pgrid" class="pgrid">${postsHTML()}</div><div class="nfoot"><span></span><button class="nadd" id="pAdd">${ic('plus')} Post-it</button></div></div>`}
-function refreshPosts(){const g=$('pgrid');if(!g)return;g.innerHTML=postsHTML();bindPosts();if(POST_FOCUS){const t=g.querySelector(`[data-ptxt="${POST_FOCUS}"]`);POST_FOCUS=null;t?.focus()}}
+function refreshPosts(){if(typeof flotaSync==='function')flotaSync();const g=$('pgrid');if(!g)return;g.innerHTML=postsHTML();bindPosts();if(POST_FOCUS){const t=g.querySelector(`[data-ptxt="${POST_FOCUS}"]`);POST_FOCUS=null;t?.focus()}}
 /* Acomodo automático (tipo mosaico): columnas que llenan todo el ancho y cada post-it va a la columna más corta,
    así no quedan huecos aunque tengan tamaños distintos. El orden se guarda en "orden"; los que aún no tienen
    orden conservan el que se veía antes (arriba→abajo, izquierda→derecha según px/py) */
@@ -466,7 +467,12 @@ function bindPosts(){
     t.oninput=()=>{fitPost(t);layoutPosts()};
     t.onblur=()=>savePost(t);
     /* Lista: "- " al inicio de línea; Enter continúa la lista, y Enter en un "- " vacío la termina */
-    t.onkeydown=e=>{
+    t.onkeydown=e=>{if(listaEnter(e,t)){fitPost(t);savePost(t)}};
+  });
+  bindPosts2();
+}
+/* Continúa las listas con guion. Devuelve true si cambió el texto */
+function listaEnter(e,t){
       if(e.key!=='Enter'||e.shiftKey)return;
       const v=t.value,pos=t.selectionStart,ls=v.lastIndexOf('\n',pos-1)+1,m=v.slice(ls,pos).match(/^(\s*)- (.*)$/);
       if(!m)return;
@@ -474,13 +480,14 @@ function bindPosts(){
       let np;
       if(m[2].trim()===''){t.value=v.slice(0,ls)+v.slice(pos);np=ls}
       else{const ins='\n'+m[1]+'- ';t.value=v.slice(0,pos)+ins+v.slice(pos);np=pos+ins.length}
-      t.setSelectionRange(np,np);fitPost(t);savePost(t);
-    };
-  });
+      t.setSelectionRange(np,np);return true;
+}
+function bindPosts2(){
   document.querySelectorAll('.post[data-pid]').forEach(dragPost);
   const pg=$('pgrid');if(pg){pg.classList.add('noanim');layoutPosts();void pg.offsetHeight;requestAnimationFrame(()=>pg.classList.remove('noanim'));
     if(POST_RO){POST_RO.disconnect();POST_RO.observe(pg);pg.querySelectorAll('.post[data-pid]').forEach(el=>POST_RO.observe(el))}}
   document.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=()=>POST_COL.doc(b.dataset.pdel).delete());
+  document.querySelectorAll('[data-pflo]').forEach(b=>b.onclick=()=>flotaPost(b.dataset.pflo));
   document.querySelectorAll('[data-prec]').forEach(b=>b.onclick=()=>toggleRec(b.dataset.prec));
   document.querySelectorAll('[data-pcol]').forEach(b=>b.onclick=()=>{const p=POSTS.find(x=>x.id===b.dataset.pcol);const c=POST_COLORS[(POST_COLORS.indexOf(p?.color||POST_COLORS[0])+1)%POST_COLORS.length];POST_COL.doc(b.dataset.pcol).set({color:c},{merge:true})});
   const pa=$('pAdd');if(pa)pa.onclick=()=>{const id='p'+Date.now().toString(36);POST_FOCUS=id;POSTS.push({id,texto:'',color:POST_COLORS[0]});refreshPosts();POST_COL.doc(id).set({texto:'',color:POST_COLORS[0],creado:Date.now()}).catch(e=>toast('Error: '+e.message))};

@@ -29,9 +29,9 @@ self.addEventListener('notificationclick', e => {
   }));
 });
 
-const CACHE = 'orbita-v4.1.0';
-const V = '?v=4.1.0';
-const SHELL = ['./', 'index.html', 'estilos.css' + V, 'categorias.js' + V, 'captura.js' + V, 'nucleo.js' + V, 'vistas.js' + V, 'gestos.js' + V, 'hojas.js' + V, 'rutinas.js' + V, 'propositos.js' + V, 'cumples.js' + V, 'elia.js' + V, 'arranque.js' + V, 'manifest.webmanifest', 'fuentes/geist.woff2', 'fuentes/geist-mono.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const CACHE = 'orbita-v5.0.0';
+const V = '?v=5.0.0';
+const SHELL = ['./', 'index.html', 'estilos.css' + V, 'categorias.js' + V, 'captura.js' + V, 'nucleo.js' + V, 'vistas.js' + V, 'gestos.js' + V, 'hojas.js' + V, 'rutinas.js' + V, 'propositos.js' + V, 'cumples.js' + V, 'elia.js' + V, 'escritorio.js' + V, 'arranque.js' + V, 'manifest.webmanifest', 'fuentes/geist.woff2', 'fuentes/geist-mono.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

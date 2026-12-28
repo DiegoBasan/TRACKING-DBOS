@@ -15,11 +15,11 @@
 <link rel="preload" href="fuentes/geist.woff2" as="font" type="font/woff2" crossorigin>
 <script>
 /* Tema y luz antes de pintar, para que no parpadee */
-(function(){var g=function(k,d){try{return localStorage.getItem('tracker-'+k)||d}catch(e){return d}},m=g('theme','auto'),l=g('luz','auto'),h=new Date().getHours(),r=document.documentElement.dataset;
+(function(){var g=function(k,d){try{return localStorage.getItem('tracker-'+k)||d}catch(e){return d}},m=g('theme','auto'),l=g('luz2','marino'),h=new Date().getHours(),r=document.documentElement.dataset;
 r.theme=m==='dark'||(m==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';
-r.luz=l==='auto'?(h<5?'iris':h<10?'alba':h<16?'oceano':h<19?'ambar':h<22?'aurora':'iris'):l;r.dens=g('dens','normal');r.fondo=g('fondo','bruma')})();
+r.luz=l==='auto'?(h<5?'iris':h<10?'alba':h<16?'oceano':h<19?'ambar':h<22?'aurora':'iris'):l;r.dens=g('dens','normal');r.estilo=g('estilo','corp');r.fondo=g('fondo','bruma')})();
 </script>
-<link rel="stylesheet" href="estilos.css?v=4.1.0">
+<link rel="stylesheet" href="estilos.css?v=5.0.0">
 <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
@@ -61,16 +61,17 @@ r.luz=l==='auto'?(h<5?'iris':h<10?'alba':h<16?'oceano':h<19?'ambar':h<22?'aurora
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
 <div id="foco" role="dialog" aria-label="Enfoque"></div>
 <div class="toast" id="toast" role="status"></div>
-<script defer src="categorias.js?v=4.1.0"></script>
-<script defer src="captura.js?v=4.1.0"></script>
-<script defer src="nucleo.js?v=4.1.0"></script>
-<script defer src="vistas.js?v=4.1.0"></script>
-<script defer src="gestos.js?v=4.1.0"></script>
-<script defer src="hojas.js?v=4.1.0"></script>
-<script defer src="rutinas.js?v=4.1.0"></script>
-<script defer src="propositos.js?v=4.1.0"></script>
-<script defer src="cumples.js?v=4.1.0"></script>
-<script defer src="elia.js?v=4.1.0"></script>
-<script defer src="arranque.js?v=4.1.0"></script>
+<script defer src="categorias.js?v=5.0.0"></script>
+<script defer src="captura.js?v=5.0.0"></script>
+<script defer src="nucleo.js?v=5.0.0"></script>
+<script defer src="vistas.js?v=5.0.0"></script>
+<script defer src="gestos.js?v=5.0.0"></script>
+<script defer src="hojas.js?v=5.0.0"></script>
+<script defer src="rutinas.js?v=5.0.0"></script>
+<script defer src="propositos.js?v=5.0.0"></script>
+<script defer src="cumples.js?v=5.0.0"></script>
+<script defer src="elia.js?v=5.0.0"></script>
+<script defer src="escritorio.js?v=5.0.0"></script>
+<script defer src="arranque.js?v=5.0.0"></script>
 </body>
 </html>
