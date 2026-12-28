@@ -34,6 +34,7 @@ function viste(k){
   d.body.addEventListener('click',e=>{const b=e.target.closest('[data-vx],[data-vp]');if(!b)return;
     if('vx' in b.dataset)aHost('cerrar',{k});else{v.fija=!v.fija;b.classList.toggle('on',v.fija);aHost('fijar',{k,on:v.fija})}});
   d.addEventListener('contextmenu',e=>{if(!e.target.closest('textarea,input'))e.preventDefault()});
+  v.w.addEventListener('focus',()=>{if(d.activeElement?.tagName==='BUTTON')d.activeElement.blur()});
   v.monta?.(d,v);v.pinta?.(d,v);
 }
 const bFija=v=>`<button data-vp class="${v.fija?'on':''}" title="Siempre encima"><svg class="i" viewBox="0 0 24 24"><path d="M12 17v5M9 10.8V4h6v6.8l2.6 2.6c.5.5.8 1.1.8 1.8V17H5.6v-1.8c0-.7.3-1.3.8-1.8zM7.5 4h9"/></svg></button>`;

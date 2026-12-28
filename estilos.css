@@ -469,7 +469,7 @@ input[type=range]{accent-color:var(--ink)}.hpct{display:flex;align-items:center;
 }
 @media (min-width:900px) and (max-width:1180px){.hoy{grid-template-columns:340px minmax(0,1fr)}.hc3{grid-column:2}.busca span,.busca kbd{display:none}.calwrap{--sideW:300px}}
 /* Ventana flotante */
-body.pip{padding:10px;font-size:13px;min-height:0}.piph{font-weight:600;font-size:15px;margin:0 4px 8px}.piph b{color:var(--mut);font-weight:500}.pf{display:flex;align-items:center;gap:4px;border-radius:calc(12px*var(--rk));padding:6px 2px 6px 4px;margin-bottom:4px;font-weight:550;line-height:1.22}.pf .tx{flex:1;min-width:0}.pf [data-g]{cursor:grab;touch-action:none;opacity:.5}.pf [data-g] svg{width:13px;height:13px;display:block}.pf .okb{width:30px;height:30px;margin:0}.pf .okb svg{width:22px;height:22px}.pf .mdot{margin-right:8px}
+body.pip{padding:10px;font-size:13px;min-height:0}.piph{font-weight:600;font-size:15px;margin:0 4px 8px}.piph b{color:var(--mut);font-weight:500}.pf{display:flex;align-items:center;gap:4px;border-radius:calc(12px*var(--rk));padding:6px 2px 6px 4px;margin-bottom:4px;font-weight:550;line-height:1.22}.pf .tx{flex:1;min-width:0}.pf .bh{margin-right:5px}.pf [data-g]{cursor:grab;touch-action:none;opacity:.5}.pf [data-g] svg{width:13px;height:13px;display:block}.pf .okb{width:30px;height:30px;margin:0}.pf .okb svg{width:22px;height:22px}.pf .mdot{margin-right:8px}
 
 /* =========================================================
    11. ESTILO CORPORATIVO — plano, sólido, líneas finas, esquinas discretas; sin vidrio, brillos ni sombras decorativas

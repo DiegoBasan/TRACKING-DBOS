@@ -189,7 +189,7 @@ namespace Tracker
             try
             {
                 var k = string.IsNullOrEmpty(e.Name) ? "suelta" : e.Name; var wf = e.WindowFeatures;
-                var f = new Flotante(this, k, wf.HasSize ? (int)wf.Width : 260, wf.HasSize ? (int)wf.Height : 220, flot.Count(x => x.Key.StartsWith("post_")));
+                var f = new Flotante(this, k, wf.HasSize ? (int)wf.Width : 260, wf.HasSize ? (int)wf.Height : 220, flot.Values.Select(x => x.Bounds).ToList());
                 if (flot.TryGetValue(k, out var vieja)) { vieja.PorRecarga = true; vieja.Close(); }
                 flot[k] = f;
                 await f.Web.EnsureCoreWebView2Async(env);
@@ -304,7 +304,7 @@ namespace Tracker
         public readonly WebView2 Web = new WebView2 { Dock = DockStyle.Fill };
         public readonly string Clave; public bool PorRecarga;
         readonly Principal p; bool lista;
-        public Flotante(Principal p, string clave, int w, int h, int n)
+        public Flotante(Principal p, string clave, int w, int h, List<Rectangle> ocupado)
         {
             this.p = p; Clave = clave; Text = "Tracker"; Icon = p.Icon; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None; KeyPreview = true;
             float k = Win.Escala(p.Handle); MinimumSize = new Size((int)(120 * k), (int)(60 * k)); bool fija = true;
@@ -312,14 +312,15 @@ namespace Tracker
             if (Memoria.L.TryGetValue(clave, out var l) && Principal.Visible(l)) { Bounds = new Rectangle(l.x, l.y, l.w, l.h); fija = l.fija; }
             else if (clave == "captura") Bounds = new Rectangle(wa.X + (wa.Width - W) / 2, wa.Y + wa.Height / 5, W, H);
             else if (clave == "foco") Bounds = new Rectangle(wa.Right - W - (int)(24 * k), wa.Bottom - H - (int)(24 * k), W, H);
-            else if (clave == "dia") Bounds = new Rectangle(wa.Right - W - (int)(24 * k), wa.Y + (int)(24 * k), W, H);
             else
             {
-                // Los post-its nuevos se acomodan en columnas desde la derecha
-                int g = (int)(14 * k), filas = Math.Max(1, (wa.Height - g) / (H + g)), c = n / filas, f = n % filas;
-                Bounds = new Rectangle(Math.Max(wa.X + g, wa.Right - (c + 1) * (W + g)), wa.Y + g + f * (H + g), W, H);
+                // Las nuevas buscan el primer hueco libre, en columnas desde la derecha
+                int g = (int)(14 * k); Bounds = new Rectangle(wa.Right - W - g, wa.Y + g, W, H); bool libre = false;
+                for (int x = wa.Right - W - g; x > wa.X && !libre; x -= (int)(20 * k))
+                    for (int y = wa.Y + g; y + H <= wa.Bottom && !libre; y += (int)(20 * k))
+                    { var r = new Rectangle(x, y, W, H); r.Inflate(g - 1, g - 1); if (ocupado.All(o => !o.IntersectsWith(r))) { Bounds = new Rectangle(x, y, W, H); libre = true; } }
             }
-            TopMost = fija; Controls.Add(Web); BackColor = Color.White;
+            TopMost = fija; Web.TabStop = false; Controls.Add(Web); ActiveControl = null; BackColor = Color.White;
         }
         protected override CreateParams CreateParams
         { get { var c = base.CreateParams; c.ExStyle |= 0x80; if (!Win.Es11) c.ClassStyle |= 0x20000; return c; } } // TOOLWINDOW; sombra clásica en Windows 10

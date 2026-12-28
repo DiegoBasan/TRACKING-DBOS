@@ -11,11 +11,13 @@ http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='
 const ps=(que,...a)=>{const o=['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(import.meta.dirname,'prueba.ps1'),que];'abcd'.split('').forEach((k,i)=>{if(typeof a[i]==='number')o.push('-'+k,String(Math.round(a[i])))});const t=a.find(x=>typeof x==='string');if(t!=null)o.push('-txt',t);return execFileSync('powershell',o,{encoding:'utf8'}).trim()};
 const lista=()=>JSON.parse(ps('lista')),foto=n=>ps('foto',path.join(out,n+'.png'));
 let proc,nav,pg;
+async function conecta(){pg=null;nav=null;
+  for(let i=0;i<60;i++){try{nav=await chromium.connectOverCDP('http://127.0.0.1:9333');break}catch(e){await dt(500)}}
+  for(let i=0;i<40&&!pg;i++){for(const p of nav?.contexts().flatMap(c=>c.pages())||[])if(await p.evaluate(()=>typeof VENT!=='undefined').catch(()=>false)){pg=p;break}await dt(300)}
+  if(!pg)throw new Error('la app no abrió');pg.on('pageerror',e=>ok('error JS',false,e.message));pg.on('close',()=>log.push('· página cerrada para playwright'));nav.on('disconnected',()=>log.push('· navegador desconectado'))}
 async function abre(){
   proc=spawn(exe,['--url=http://localhost:8123/','--puerto=9333','--datos='+datos]);const t0=Date.now();
-  for(let i=0;i<60;i++){try{nav=await chromium.connectOverCDP('http://127.0.0.1:9333');break}catch(e){await dt(500)}}
-  for(let i=0;i<40&&!pg;i++){pg=nav?.contexts()[0]?.pages().find(p=>p.url().startsWith('http://localhost:8123'));await dt(300)}
-  if(!pg)throw new Error('la app no abrió');pg.on('pageerror',e=>ok('error JS',false,e.message));await pg.waitForFunction(()=>typeof POSTS!=='undefined'&&POSTS.length>0);return Date.now()-t0}
+  await conecta();await pg.waitForFunction(()=>typeof POSTS!=='undefined'&&POSTS.length>0);return Date.now()-t0}
 const texto=i=>pg.evaluate(i=>__store['tracking-dbos/app/postits/'+i]?.texto,i);
 try{
   ok('abre',true,(await abre())+' ms');await dt(1500);foto('1-principal');
@@ -25,6 +27,8 @@ try{
   foto('2-flotantes');
   // Con la ventana principal cerrada siguen vivas
   ps('cierra',v.find(x=>x.barra).h);v=lista();ok('cerrar la principal deja las flotantes',v.length===5&&v.every(x=>!x.barra),v.length);
+  await dt(1500);const bl=await(await fetch('http://127.0.0.1:9333/json/list')).json();log.push('blancos: '+bl.map(x=>x.type+' '+x.url).join(' | '));
+  if(pg.isClosed()){log.push('playwright soltó la página; se reconecta');await conecta()}ok('la página sigue corriendo escondida',await pg.evaluate(()=>VENT.size===5));
   // Mover con el mouse real, desde la orilla de la nota
   const de=async id=>{const r=await pg.evaluate(k=>{const w=VENT.get(k).w;return[w.screenX,w.screenY]},id);return lista().filter(x=>!x.barra).sort((a,b)=>Math.hypot(a.x-r[0],a.y-r[1])-Math.hypot(b.x-r[0],b.y-r[1]))[0]};
   let a=await de('post_p0');ps('arrastra',a.x+40,a.y+8,a.x-460,a.y+158);let b=lista().find(x=>x.h===a.h);ok('se mueve arrastrando',Math.abs(b.x-a.x+500)<25&&Math.abs(b.y-a.y-150)<25,[a.x,a.y,b.x,b.y]);
